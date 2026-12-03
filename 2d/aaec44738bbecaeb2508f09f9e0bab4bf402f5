@@ -1,0 +1,46 @@
+gradle/libs.versions.toml
+  s_d8be79819ae74c::t_498cf358f194bc 1-40
+app/build.gradle.kts
+  s_d8be79819ae74c::t_498cf358f194bc 1-34,38-61
+  s_d8be79819ae74c::t_44539b17a86d06 35-37
+app/src/main/java/com/nxd4s/app/ui/theme/Color.kt
+  s_d8be79819ae74c::t_7245beee02cf23 1-54
+settings.gradle.kts
+  s_d8be79819ae74c::t_498cf358f194bc 1-17
+app/src/main/res/drawable/ic_launcher_foreground.xml
+  s_d8be79819ae74c::t_44539b17a86d06 1-15
+app/src/main/res/values/strings.xml
+  s_d8be79819ae74c::t_44539b17a86d06 1-3
+app/src/main/java/com/nxd4s/app/MainActivity.kt
+  s_d8be79819ae74c::t_7245beee02cf23 1-30
+app/src/main/res/values/ic_launcher_background.xml
+  s_d8be79819ae74c::t_44539b17a86d06 1-3
+build.gradle.kts
+  s_d8be79819ae74c::t_498cf358f194bc 1-6
+app/src/main/res/values/themes.xml
+  s_d8be79819ae74c::t_44539b17a86d06 1-3
+app/src/main/AndroidManifest.xml
+  s_d8be79819ae74c::t_44539b17a86d06 1-22
+gradle.properties
+  s_d8be79819ae74c::t_498cf358f194bc 1-4
+app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+  s_d8be79819ae74c::t_44539b17a86d06 1-6
+app/src/main/java/com/nxd4s/app/ui/theme/Theme.kt
+  s_d8be79819ae74c::t_7245beee02cf23 1-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2daaec44738bbecaeb2508f09f9e0bab4bf402f5",
+  "prompts": {},
+  "sessions": {
+    "s_d8be79819ae74c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "041a44d9-ac09-413a-8d79-8fdab2dc4c47",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CharlesTogle <charles3939togle@gmail.com>"
+    }
+  }
+}
