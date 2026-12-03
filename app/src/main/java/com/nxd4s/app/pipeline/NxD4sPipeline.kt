@@ -4,11 +4,16 @@ package com.nxd4s.app.pipeline
  * The NxD4S lesion-delineation method of the paper's method section (eq. 2.1-2.10), with
  * the feature code of its MATLAB Appendix B.7: a pixel-level logistic predictor, thresholded
  * at 0.50, with differential regularization applied to the probability map.
+ *
+ * Two departures from B.7, because the method as written finds no lesion: the weights are
+ * fitted with lesion and skin pixels weighted equally (reference/nxd4s_reference.py), and
+ * local contrast uses a sigma 30 background instead of sigma 5 ([CONTRAST_SIGMA]).
  */
 object NxD4sPipeline {
     const val IMAGE_SIZE = 256
     const val SMOOTH_SIGMA = 1.2
-    const val CONTRAST_SIGMA = 5.0
+    /** B.7 uses 5, which only reacts at a lesion's edge; 30 covers a whole lesion. */
+    const val CONTRAST_SIGMA = 30.0
     /** The paper says "fixed probability-map smoothing" without a kernel; sigma 1.2 is assumed. */
     const val REGULARIZATION_SIGMA = 1.2
     const val THRESHOLD = 0.50

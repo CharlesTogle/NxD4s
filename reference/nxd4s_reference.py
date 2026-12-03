@@ -6,6 +6,13 @@ fitted leave-one-image-out, thresholded at 0.50. The lambda = 0.5 configuration 
 probability map before thresholding; the paper gives no kernel for that step, so a Gaussian
 with sigma 1.2 is assumed.
 
+Two departures from B.7, because the method as written finds no lesion (mean Dice 0.000):
+- The fit weights lesion and skin pixels equally. Only about 3% of pixels are lesion, so an
+  unweighted fit keeps almost every probability below 0.50.
+- Local contrast subtracts a sigma 30 blur instead of sigma 5. At sigma 5 it only reacts at
+  a lesion's edge; at sigma 30 it measures "darker than the surrounding skin" across the
+  whole lesion, which is what separates a mole from red skin such as lips.
+
 1. Leave-one-image-out evaluation on the clean images and nine seeded noise conditions,
    printed next to the paper's Table 3.
 2. Writes the weights the app ships (fitted on all five images) and the five leave-one-out
@@ -30,7 +37,7 @@ from scipy import ndimage
 
 IMAGE_SIZE = 256
 SMOOTH_SIGMA = 1.2
-CONTRAST_SIGMA = 5.0
+CONTRAST_SIGMA = 30.0  # B.7 uses 5; see the module docstring
 REGULARIZATION_SIGMA = 1.2  # assumed: the paper names the step but gives no kernel
 THRESHOLD = 0.50
 IMAGE_COUNT = 5
@@ -163,19 +170,23 @@ def sigmoid(z: np.ndarray) -> np.ndarray:
 
 
 def fit_logistic(features: np.ndarray, labels: np.ndarray) -> tuple[np.ndarray, float]:
-    """fitglm(X, y, 'Distribution','binomial','Link','logit') by iteratively reweighted least squares.
+    """Logistic regression by iteratively reweighted least squares, with balanced classes.
 
-    Y is a linear mix of R, G and B, so the fit is rank-deficient. MATLAB zeroes one
-    coefficient; this takes the minimum-norm solution. The predictions are the same.
+    As fitglm(X, y, 'Distribution','binomial','Link','logit','Weights',w), where w gives the
+    lesion pixels and the skin pixels half the total weight each. Y is a linear mix of R, G
+    and B, so the fit is rank-deficient. MATLAB zeroes one coefficient; this takes the
+    minimum-norm solution. The predictions are the same.
     """
+    positive_share = labels.mean()
+    class_weight = np.where(labels == 1, 0.5 / positive_share, 0.5 / (1 - positive_share))
     design = np.column_stack([np.ones(len(features)), features])
     beta = np.zeros(design.shape[1])
     for _ in range(MAX_FIT_ITERATIONS):
         eta = design @ beta
         mu = sigmoid(eta)
-        weight = np.maximum(mu * (1 - mu), 1e-12)
-        root = np.sqrt(weight)
-        target = eta + (labels - mu) / weight
+        variance = np.maximum(mu * (1 - mu), 1e-12)
+        root = np.sqrt(variance * class_weight)
+        target = eta + (labels - mu) / variance
         updated = np.linalg.lstsq(design * root[:, None], target * root, rcond=None)[0]
         converged = np.max(np.abs(updated - beta)) < 1e-9 * max(1.0, np.max(np.abs(updated)))
         beta = updated

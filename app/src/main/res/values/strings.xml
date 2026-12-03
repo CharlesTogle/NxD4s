@@ -38,7 +38,7 @@
     <string name="result_rdiff_raw_label">R_diff before regularization (λ = 0)</string>
     <string name="result_rdiff_label">R_diff after regularization (λ = 0.5)</string>
     <string name="result_rdiff_help">Mean squared change of the probability map between neighbouring pixels. Lower means a smoother map.</string>
-    <string name="result_limits">The predictor was fitted on five images in which about 3% of the pixels are lesion, so its probabilities rarely reach the 0.50 threshold. Expect the outline to be small or empty, and to miss lesions.</string>
+    <string name="result_limits">The predictor was fitted on only five photos. On those, tested one at a time on a model fitted to the other four, it found about 80% of each lesion, but most of what it marked was healthy skin (precision about 0.2). Expect the outline to be larger than the lesion, and to include red areas such as lips.</string>
     <string name="action_back">Back</string>
     <string name="action_done">Done</string>
     <string name="action_view_steps">View steps</string>
@@ -54,7 +54,7 @@
     <string name="stage_gradient_title">Gradient magnitude</string>
     <string name="stage_gradient_desc">How fast the smoothed image changes at each pixel. Bright lines are sharp changes in brightness, such as lesion borders and hairs. Shown stretched to the full brightness range.</string>
     <string name="stage_contrast_title">Local contrast</string>
-    <string name="stage_contrast_desc">Grayscale minus a wide blur of it (σ = 5). Dark pixels are darker than their surroundings, bright pixels lighter. Shown stretched to the full brightness range.</string>
+    <string name="stage_contrast_desc">Grayscale minus a wide blur of it (σ = 30), the surrounding skin tone. Dark pixels are darker than their surroundings, bright pixels lighter. Shown stretched to the full brightness range.</string>
     <string name="stage_probability_title">Logistic probability</string>
     <string name="stage_probability_desc">The pixel-level logistic predictor combines the seven features (red, green, blue, grayscale, smoothed, gradient, contrast) into a lesion probability: blue is unlikely, red is likely. This is the map without regularization (λ = 0).</string>
     <string name="stage_regularized_title">Differential regularization</string>

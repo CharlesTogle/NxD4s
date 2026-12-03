@@ -17,15 +17,16 @@ Requires JDK 17+ and an Android SDK with platform 36 (`ANDROID_HOME`).
 
 The app runs the method of the paper's method section (eq. 2.1-2.10) and prototype deck,
 using the feature code of the paper's MATLAB Appendix B.7 (`baseline_model.m`), the only
-listing for that model:
+listing for that model, with two departures (see "Departures from the paper" below):
 
 1. Resize the whole photo to 256 x 256 (`imresize`: bicubic, antialiased, stretched, no crop)
 2. Grayscale: Y = 0.2989 R + 0.5870 G + 0.1140 B (eq. 2.1)
 3. Gaussian smoothing of Y, sigma 1.2 (eq. 2.4)
 4. Gradient magnitude of the smoothed image, central differences (eq. 2.2)
-5. Local contrast: Y minus a sigma 5 Gaussian blur of Y
+5. Local contrast: Y minus a sigma 30 Gaussian blur of Y (B.7: sigma 5)
 6. Pixel-level logistic predictor over R, G, B, Y, smoothed Y, gradient magnitude and local
-   contrast: P = sigmoid(w . features + b) (eq. 2.5-2.6). This is the lambda = 0 map.
+   contrast: P = sigmoid(w . features + b) (eq. 2.5-2.6), fitted with lesion and skin pixels
+   weighted equally (B.7: unweighted). This is the lambda = 0 map.
 7. Differential regularization: Gaussian smoothing of P, sigma 1.2. This is the lambda = 0.5 map.
 8. Threshold at 0.50 (eq. 2.7): the final mask. There is no speck removal or hole filling.
 
@@ -35,6 +36,17 @@ before and after step 7.
 Deck steps that are not in the phone flow: the five-image dataset and leave-one-image-out
 fitting (steps 1 and 9) are done offline in `reference/`, and Dice, IoU, precision and recall
 (step 10) need a reference mask, so they are computed in `reference/` and the `paper/` tests.
+
+Departures from the paper, because the method as B.7 writes it finds no lesion (held-out
+mean Dice 0.0000; on a photo of a dark mole it marks the lips and none of the mole):
+- Class-balanced fit. Only about 3% of the training pixels are lesion, so an unweighted fit
+  keeps almost every probability below 0.50. Lesion and skin pixels now each carry half the
+  total weight (`fitglm` with `'Weights'`).
+- Local contrast at sigma 30. At sigma 5 the feature only reacts at a lesion's edge and is
+  near zero inside a 50-100 px lesion, so no feature says "darker than the surrounding
+  skin" and the fit leans on colour (reddish, little green), which fits lips better than
+  moles. At sigma 30 it covers the whole lesion. Sigma 50 scored the same; per-image feature
+  normalization did not help.
 
 Choices the paper does not settle:
 - The regularization kernel. The paper says "fixed probability-map smoothing" and gives no
@@ -71,23 +83,23 @@ not available. Re-run the last command after replacing `data/mask*.png` to refit
 
 ## Results against the paper
 
-The stated method does not reproduce the paper's Table 3. Clean condition, mean over the
-five held-out images:
+Clean condition, mean over the five held-out images (each scored by a model fitted on the
+other four):
 
 | | Dice | IoU | Precision | Recall | Accuracy |
 |---|---|---|---|---|---|
-| App and reference, lambda = 0.5 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.9607 |
+| App, lambda = 0.5 | 0.3222 | 0.2109 | 0.2181 | 0.8151 | 0.8980 |
+| App, lambda = 0 | 0.3098 | 0.2018 | 0.2087 | 0.8179 | 0.8943 |
+| B.7 as written, lambda = 0.5 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.9607 |
 | Paper, lambda = 0.5 | 0.0888 | 0.0494 | 0.0518 | 0.5091 | 0.7107 |
-| App and reference, lambda = 0 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.9596 |
 | Paper, lambda = 0 | 0.0929 | 0.0515 | 0.0549 | 0.5786 | 0.7103 |
 
-About 3% of the pixels are lesion, so a logistic model fitted on all pixels gives
-probabilities that rarely reach 0.50. The held-out masks hold 0, 1404, 56, 311 and 0 pixels,
-none of them on a lesion. The paper's numbers (recall 0.51, accuracy 0.71) need a model that
-marks about a third of each image, which `fitglm` on all pixels does not do; the paper's
-listings and text do not say what was done differently (Appendix B.8 samples equal numbers
-of lesion and skin pixels, but for a different model). The nine noisy conditions give the
-same picture; the reference prints them next to Table 3.
+Per image, lambda = 0.5 Dice is 0.679, 0.355, 0.089, 0.225 and 0.264. The app finds most of
+each lesion but marks far more skin than lesion (precision about 0.2), mostly reddish skin
+and shadows. lambda = 0.5 scores above lambda = 0 under all ten conditions; the noisy
+conditions give Dice 0.23-0.28, and the reference prints them next to Table 3.
+
+These are five images, so the numbers say little about photos in general.
 
 ### Why no version of the app can match Table 3 or Table 6
 
