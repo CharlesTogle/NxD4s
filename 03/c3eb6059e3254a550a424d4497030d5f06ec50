@@ -1,0 +1,34 @@
+app/src/test/java/com/nxd4s/app/pipeline/TestImages.kt
+  s_d8be79819ae74c::t_3e9b704e63b153 1-5,21,25,34-35,37-39
+  s_d8be79819ae74c::t_2db5e7d801464c 6-20,22-24,26-33,36
+app/src/test/java/com/nxd4s/app/pipeline/GoldenPipelineTest.kt
+  s_d8be79819ae74c::t_82361331e3812c 14
+  s_d8be79819ae74c::t_3e9b704e63b153 1-13,15-45
+reference/nxd4s_reference.py
+  s_d8be79819ae74c::t_abf1f977431837 11-12,131,148-158,173
+app/src/test/java/com/nxd4s/app/pipeline/ResizeTest.kt
+  s_d8be79819ae74c::t_3e9b704e63b153 1-39
+app/src/main/java/com/nxd4s/app/pipeline/Resize.kt
+  s_d8be79819ae74c::t_bb2e042f54a24c 1-34,39-43,45-63
+  s_d8be79819ae74c::t_ed733cbaf509c1 35-38,44
+app/src/main/java/com/nxd4s/app/pipeline/NxD4sPipeline.kt
+  s_d8be79819ae74c::t_bb2e042f54a24c 1-61
+app/src/test/resources/golden/input.pgm
+  s_d8be79819ae74c::t_59565c3c86982d 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "03c3eb6059e3254a550a424d4497030d5f06ec50",
+  "prompts": {},
+  "sessions": {
+    "s_d8be79819ae74c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "041a44d9-ac09-413a-8d79-8fdab2dc4c47",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CharlesTogle <charles3939togle@gmail.com>"
+    }
+  }
+}
