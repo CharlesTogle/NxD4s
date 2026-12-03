@@ -61,13 +61,16 @@ Choices the paper does not settle:
 - The regularization kernel. The paper says "fixed probability-map smoothing" and gives no
   kernel or code. A Gaussian with sigma 1.2 is assumed.
 - The weights. The paper publishes no coefficients and has no final model, only five
-  leave-one-out fits. The app ships one model fitted on all five images
-  (`app/src/main/assets/nxd4s_weights.json`).
+  leave-one-out fits. The app ships one model fitted on every image in the dataset, the
+  paper's five plus two added photos (`app/src/main/assets/nxd4s_weights.json`).
 - Collinear features. Y is a linear mix of R, G and B, so the fit is rank-deficient. MATLAB
   `fitglm` zeroes one coefficient; the reference takes the minimum-norm solution. The
   predicted probabilities are the same.
 - Noise parameters. Taken from Appendix B.13 (Gaussian variance level^2, salt-and-pepper
   density, speckle variance), applied to the resized image with a fixed seed.
+- Added photos. The paper's five images are all fairly dark lesions on darker skin, and the
+  five-image model missed a faint mark on pale skin entirely. Two photos taken with the app
+  (`skin6`, `skin7`, with masks painted by the project owner) were added to the dataset.
 - Photo decoding. The phone decodes large photos at a reduced size (short side 1024 px or
   more) before step 1, to save memory.
 
@@ -82,8 +85,14 @@ cd reference
 python -m venv .venv && .venv/bin/pip install -r requirements.txt
 # put skin1..5.jpg and mask1..5.png in data/, or extract approximations from the paper:
 .venv/bin/python extract_from_pdf.py "<paper>.pdf" data
+# optional: added photos as skin6.png, skin7.png, ... with masks mask6.png, mask7.png, ...
 .venv/bin/python nxd4s_reference.py data ../app
 ```
+
+Images 1-5 are the paper's and are the ones compared with Table 3. Any further consecutive
+`skin{k}` + `mask{k}` pairs are added photos: they are used for fitting and scored
+leave-one-out like the rest. `mask_painter.html` (open it in a browser) paints a mask over
+a photo and saves it as `mask{k}.png` at the photo's size; nothing leaves the page.
 
 `data/` is git-ignored: the skin photos are participants' images and stay out of the repo.
 The shipped weights were fitted on the team's original photos and on reference masks
@@ -92,26 +101,44 @@ not available. Re-run the last command after replacing `data/mask*.png` to refit
 
 ## Results against the paper
 
-Clean condition, mean over the five held-out images (each scored by a model fitted on the
-other four):
+Clean condition, leave-one-image-out: each image is scored by a model fitted on all the
+others. Means over the paper's five images, so they compare with Table 3:
 
 | | Dice | IoU | Precision | Recall | Accuracy |
 |---|---|---|---|---|---|
-| App, lambda = 0.5 | 0.7047 | 0.5742 | 0.6535 | 0.8214 | 0.9788 |
-| App, lambda = 0 | 0.6734 | 0.5353 | 0.5914 | 0.8351 | 0.9785 |
-| App without clean-up, lambda = 0.5 | 0.3222 | 0.2109 | 0.2181 | 0.8151 | 0.8980 |
+| App, lambda = 0.5 (seven-image dataset) | 0.6535 | 0.5278 | 0.5568 | 0.8562 | 0.9834 |
+| App, lambda = 0 (seven-image dataset) | 0.6201 | 0.5035 | 0.5266 | 0.8681 | 0.9827 |
+| App on the paper's five only, lambda = 0.5 | 0.7047 | 0.5742 | 0.6535 | 0.8214 | 0.9788 |
+| App without clean-up, five only, lambda = 0.5 | 0.3222 | 0.2109 | 0.2181 | 0.8151 | 0.8980 |
 | B.7 as written, lambda = 0.5 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.9607 |
 | Paper, lambda = 0.5 | 0.0888 | 0.0494 | 0.0518 | 0.5091 | 0.7107 |
 | Paper, lambda = 0 | 0.0929 | 0.0515 | 0.0549 | 0.5786 | 0.7103 |
 
-Per image, lambda = 0.5 Dice is 0.832, 0.901, 0.417, 0.557 and 0.816. Images 3 (a small
-lesion among hair) and 4 (a lesion on a fingertip, against a brown background) are the
-weakest. Under the nine noisy conditions Dice is 0.59-0.67; lambda = 0.5 beats lambda = 0
-in 7 of the 10 conditions, and loses at Gaussian 5% and salt-and-pepper 5% (by under
-0.001) and at Gaussian 20% (0.5903 vs 0.6042). The reference prints every condition next
-to Table 3.
+Per image, lambda = 0.5 Dice, before and after the two photos were added:
 
-These are five images, so the numbers say little about photos in general.
+| Image | Five-image dataset | Seven-image dataset |
+|---|---|---|
+| 1 | 0.832 | 0.765 |
+| 2 | 0.901 | 0.922 |
+| 3 (small lesion among hair) | 0.417 | 0.321 |
+| 4 (fingertip, brown background) | 0.557 | 0.813 |
+| 5 (67 px lesion) | 0.816 | 0.445 |
+| 6 (faint mark, pale skin) | 0.000 | 0.858 |
+| 7 (dark streak) | 0.073 | 0.363 |
+| Mean, all seven | 0.514 | 0.641 |
+
+For images 6 and 7 the "five-image" column is the five-image model applied to them, which
+had never seen them either. Adding them costs the paper's images 0.05 on average, mostly
+image 5, where a few dozen extra pixels move Dice a lot; across all seven, the mean rises.
+Image 7 is only partly found (precision 0.99, recall 0.22).
+
+Under the nine noisy conditions, the paper's five score Dice 0.58-0.64, and lambda = 0.5
+beats lambda = 0 in all ten conditions. The reference prints every condition next to
+Table 3, followed by the mean over all seven images.
+
+These are seven images, so the numbers say little about photos in general. The 20%
+clean-up cut-off and the sigma 30 contrast were also chosen on the paper's five, which
+makes their scores somewhat optimistic; images 6 and 7 were the first unseen test.
 
 ### Why no version of the app can match Table 3 or Table 6
 
@@ -172,9 +199,10 @@ Table 6, and the original `mask1..5.png` files.
   - `PaperWorkedExampleTest`, `PaperTablesTest`: the worked Image 2 computation, Table 4
     from Table 3, the regularized-vs-ablation comparison, and the Wilcoxon floor
     (p = 0.0625 is the smallest possible with five image pairs). No data needed.
-  - `PaperCleanResultsTest`: the leave-one-image-out evaluation on the paper's five images
+  - `PaperCleanResultsTest`: the leave-one-image-out evaluation on every dataset image
     with the app's pipeline. It checks that the app's masks have the pixel counts the
-    reference got, and that regularization lowers R_diff. The two Table 3 comparisons are
+    reference got, the mean Dice and recall match the reference, the paper's five stay
+    above Dice 0.6, and regularization lowers R_diff. The two Table 3 comparisons are
     `@Ignore`d with the measured values. Needs `reference/data/rgb/` (see above) and is
     skipped without it.
 

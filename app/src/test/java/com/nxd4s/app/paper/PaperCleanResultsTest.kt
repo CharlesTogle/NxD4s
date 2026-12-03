@@ -8,12 +8,14 @@ import org.junit.Ignore
 import org.junit.Test
 
 /**
- * The paper's leave-one-image-out evaluation, clean condition, on the app's pipeline.
+ * The paper's leave-one-image-out evaluation, clean condition, on the app's pipeline, over
+ * the dataset in reference/data (the paper's five images and any added photos).
  *
  * The app's method (B.7 with a class-balanced fit, sigma 30 local contrast and region
- * clean-up) does not reproduce Table 3, and no script in the paper does (see README). It
- * scores higher: mean Dice 0.7047 against the paper's 0.0888. The Table 3 comparisons are ignored with those
- * numbers; the tests that run check that the app gives what the numpy reference gives.
+ * clean-up) does not reproduce Table 3, and no script in the paper does (see README). On
+ * the paper's five images it scores higher: mean Dice 0.6535 against the paper's 0.0888.
+ * The Table 3 comparisons are ignored with those numbers; the tests that run check that
+ * the app gives what the numpy reference gives.
  */
 class PaperCleanResultsTest {
 
@@ -31,6 +33,10 @@ class PaperCleanResultsTest {
 
     private fun mean(mask: (PaperDataset.Sample) -> Mask, metric: (ConfusionCounts) -> Double) =
         samples.map { metric(ConfusionCounts.of(mask(it), it.truth)) }.average()
+
+    /** Mean over the paper's five images only, for the Table 3 comparisons. */
+    private fun paperMean(mask: (PaperDataset.Sample) -> Mask, metric: (ConfusionCounts) -> Double) =
+        samples.take(PaperDataset.PAPER_IMAGE_COUNT).map { metric(ConfusionCounts.of(mask(it), it.truth)) }.average()
 
     @Test
     fun referenceMasks_matchTheNumpyReference() {
@@ -55,11 +61,14 @@ class PaperCleanResultsTest {
 
     @Test
     fun appMethodFindsMostOfEachLesion() {
-        // Held-out mean over the five images. The method as B.7 writes it scores 0.0000 on
-        // both; without the region clean-up Dice is 0.3222. A drop here means the class
+        // Held-out means, as the numpy reference computed them.
+        assertEquals(expected.meanDice, mean({ it.result.mask }) { it.dice }, 1e-9)
+        assertEquals(expected.meanRecall, mean({ it.result.mask }) { it.recall }, 1e-9)
+        // On the paper's five images the app scores 0.6535; the method as B.7 writes it
+        // scores 0.0000, and 0.3222 without the region clean-up. Below 0.6, the class
         // balancing, the sigma 30 contrast or the clean-up was lost.
-        assertEquals(0.7047, mean({ it.result.mask }) { it.dice }, 0.0005)
-        assertEquals(0.8214, mean({ it.result.mask }) { it.recall }, 0.0005)
+        val paperImages = samples.take(PaperDataset.PAPER_IMAGE_COUNT)
+        assertTrue(paperImages.map { ConfusionCounts.of(it.result.mask, it.truth).dice }.average() > 0.6)
     }
 
     @Test
@@ -68,23 +77,23 @@ class PaperCleanResultsTest {
         assertTrue(mean({ it.result.mask }) { it.dice } > mean({ it.result.ablationMask }) { it.dice })
     }
 
-    @Ignore("Not reproduced: Dice 0.7047 vs 0.0888, recall 0.8214 vs 0.5091, accuracy 0.9788 vs 0.7107")
+    @Ignore("Not reproduced: Dice 0.6535 vs 0.0888, recall 0.8562 vs 0.5091, accuracy 0.9834 vs 0.7107")
     @Test
     fun regularizedMetricsMatchTable3() {
-        assertEquals(0.0888, mean({ it.result.mask }) { it.dice }, 0.01)
-        assertEquals(0.0494, mean({ it.result.mask }) { it.iou }, 0.01)
-        assertEquals(0.0518, mean({ it.result.mask }) { it.precision }, 0.01)
-        assertEquals(0.5091, mean({ it.result.mask }) { it.recall }, 0.01)
-        assertEquals(0.7107, mean({ it.result.mask }) { it.accuracy }, 0.01)
+        assertEquals(0.0888, paperMean({ it.result.mask }) { it.dice }, 0.01)
+        assertEquals(0.0494, paperMean({ it.result.mask }) { it.iou }, 0.01)
+        assertEquals(0.0518, paperMean({ it.result.mask }) { it.precision }, 0.01)
+        assertEquals(0.5091, paperMean({ it.result.mask }) { it.recall }, 0.01)
+        assertEquals(0.7107, paperMean({ it.result.mask }) { it.accuracy }, 0.01)
     }
 
-    @Ignore("Not reproduced: Dice 0.6734 vs 0.0929, recall 0.8351 vs 0.5786, accuracy 0.9785 vs 0.7103")
+    @Ignore("Not reproduced: Dice 0.6201 vs 0.0929, recall 0.8681 vs 0.5786, accuracy 0.9827 vs 0.7103")
     @Test
     fun ablationMetricsMatchTable3() {
-        assertEquals(0.0929, mean({ it.result.ablationMask }) { it.dice }, 0.01)
-        assertEquals(0.0515, mean({ it.result.ablationMask }) { it.iou }, 0.01)
-        assertEquals(0.0549, mean({ it.result.ablationMask }) { it.precision }, 0.01)
-        assertEquals(0.5786, mean({ it.result.ablationMask }) { it.recall }, 0.01)
-        assertEquals(0.7103, mean({ it.result.ablationMask }) { it.accuracy }, 0.01)
+        assertEquals(0.0929, paperMean({ it.result.ablationMask }) { it.dice }, 0.01)
+        assertEquals(0.0515, paperMean({ it.result.ablationMask }) { it.iou }, 0.01)
+        assertEquals(0.0549, paperMean({ it.result.ablationMask }) { it.precision }, 0.01)
+        assertEquals(0.5786, paperMean({ it.result.ablationMask }) { it.recall }, 0.01)
+        assertEquals(0.7103, paperMean({ it.result.ablationMask }) { it.accuracy }, 0.01)
     }
 }

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mask Painter</title>
+<style>
+  :root { --bg: #f6f5f2; --fg: #1d1d1b; --muted: #6b6a66; --line: #d9d7d0; --accent: #c2410c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1b1a; --fg: #ecebe7; --muted: #a3a29c; --line: #3a3936; --accent: #fb923c; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 0 0 14px; color: var(--muted); }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  button, label.file { border: 1px solid var(--line); background: transparent; color: var(--fg);
+    padding: 6px 12px; border-radius: 6px; font: inherit; cursor: pointer; }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  input[type=file] { display: none; }
+  .stage { position: relative; display: inline-block; border: 1px solid var(--line); line-height: 0; max-width: 100%; }
+  canvas { image-rendering: pixelated; max-width: 100%; height: auto; touch-action: none; }
+  #paint { position: absolute; left: 0; top: 0; cursor: crosshair; }
+  #status { font-variant-numeric: tabular-nums; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mask painter</h1>
+  <p>Open a skin photo, paint over the lesion, then save. The mask is saved at the photo's own size:
+     white where you painted, black elsewhere, named after the photo (skin6.png gives mask6.png).
+     Nothing leaves this page.</p>
+  <div class="bar">
+    <label class="file">Open photo<input id="file" type="file" accept="image/*"></label>
+    <button id="brush" class="on">Paint</button>
+    <button id="erase">Erase</button>
+    <label>Size <input id="size" type="range" min="1" max="30" value="6"> <span id="sizeValue">6</span> px</label>
+    <button id="undo">Undo</button>
+    <button id="clear">Clear</button>
+    <label><input id="show" type="checkbox" checked> Show mask</label>
+    <button id="save" class="primary">Save mask</button>
+    <span id="status"></span>
+  </div>
+  <div class="stage">
+    <canvas id="photo" width="256" height="256"></canvas>
+    <canvas id="paint" width="256" height="256"></canvas>
+  </div>
+</main>
+<script>
+const photo = document.getElementById('photo');
+const paint = document.getElementById('paint');
+const pctx = paint.getContext('2d');
+const status = document.getElementById('status');
+let mask = new Uint8Array(256 * 256);
+let width = 256, height = 256, name = 'mask.png', erasing = false, drawing = false, history = [];
+const DISPLAY = 768;
+
+function sizeCanvases() {
+  const scale = Math.max(1, Math.floor(DISPLAY / Math.max(width, height)));
+  for (const c of [photo, paint]) { c.width = width; c.height = height; c.style.width = width * scale + 'px'; }
+}
+
+function render() {
+  const image = pctx.createImageData(width, height);
+  const show = document.getElementById('show').checked;
+  let count = 0;
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    count++;
+    if (show) { image.data.set([255, 40, 40, 120], i * 4); }
+  }
+  pctx.putImageData(image, 0, 0);
+  status.textContent = `${count.toLocaleString()} px marked`;
+}
+
+function stamp(event) {
+  const rect = paint.getBoundingClientRect();
+  const cx = (event.clientX - rect.left) * width / rect.width;
+  const cy = (event.clientY - rect.top) * height / rect.height;
+  const r = Number(document.getElementById('size').value) / 2;
+  for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) {
+    for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+      if (x < 0 || y < 0 || x >= width || y >= height) continue;
+      if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r) mask[y * width + x] = erasing ? 0 : 1;
+    }
+  }
+  render();
+}
+
+paint.addEventListener('pointerdown', e => {
+  history.push(mask.slice()); if (history.length > 50) history.shift();
+  drawing = true; paint.setPointerCapture(e.pointerId); stamp(e);
+});
+paint.addEventListener('pointermove', e => { if (drawing) stamp(e); });
+paint.addEventListener('pointerup', () => { drawing = false; });
+
+document.getElementById('file').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const match = file.name.match(/skin(\d+)/i);
+  name = match ? `mask${match[1]}.png` : 'mask.png';
+  const img = new Image();
+  img.onload = () => {
+    width = img.naturalWidth; height = img.naturalHeight;
+    sizeCanvases();
+    photo.getContext('2d').drawImage(img, 0, 0);
+    mask = new Uint8Array(width * height); history = [];
+    render();
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+});
+
+const brushButton = document.getElementById('brush');
+const eraseButton = document.getElementById('erase');
+brushButton.onclick = () => { erasing = false; brushButton.classList.add('on'); eraseButton.classList.remove('on'); };
+eraseButton.onclick = () => { erasing = true; eraseButton.classList.add('on'); brushButton.classList.remove('on'); };
+document.getElementById('size').oninput = e => { document.getElementById('sizeValue').textContent = e.target.value; };
+document.getElementById('undo').onclick = () => { if (history.length) { mask = history.pop(); render(); } };
+document.getElementById('clear').onclick = () => { history.push(mask.slice()); mask.fill(0); render(); };
+document.getElementById('show').onchange = render;
+document.getElementById('save').onclick = () => {
+  const out = document.createElement('canvas');
+  out.width = width; out.height = height;
+  const ctx = out.getContext('2d');
+  const image = ctx.createImageData(width, height);
+  for (let i = 0; i < mask.length; i++) {
+    const v = mask[i] ? 255 : 0;
+    image.data.set([v, v, v, 255], i * 4);
+  }
+  ctx.putImageData(image, 0, 0);
+  out.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, 'image/png');
+};
+sizeCanvases(); render();
+</script>
+</body>
+</html>
