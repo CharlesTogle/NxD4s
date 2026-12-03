@@ -1,0 +1,29 @@
+app/src/test/resources/golden/expected.json
+  s_d8be79819ae74c::t_f834a123e134fd 1
+reference/nxd4s_reference.py
+  s_d8be79819ae74c::t_491db59656dabb 1-149
+.gitignore
+  s_d8be79819ae74c::t_50a4f58fbfd520 13-14
+README.md
+  s_d8be79819ae74c::t_5d9a5aa7ccb6f8 15-45
+reference/requirements.txt
+  s_d8be79819ae74c::t_b2aea3534496a6 1-3
+reference/extract_from_pdf.py
+  s_d8be79819ae74c::t_5b9c561dd0800e 1-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e2a1f0e6aef197d1a63068db5ac7004ddb9c4d30",
+  "prompts": {},
+  "sessions": {
+    "s_d8be79819ae74c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "041a44d9-ac09-413a-8d79-8fdab2dc4c47",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CharlesTogle <charles3939togle@gmail.com>"
+    }
+  }
+}
