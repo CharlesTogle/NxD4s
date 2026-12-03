@@ -1,0 +1,30 @@
+app/src/test/java/com/nxd4s/app/pipeline/MorphologyTest.kt
+  s_d8be79819ae74c::t_d033134fd5629b 27
+  s_d8be79819ae74c::t_4d1f16ac9509d4 1-26,28-47
+app/src/main/java/com/nxd4s/app/pipeline/Morphology.kt
+  s_d8be79819ae74c::t_4d1f16ac9509d4 1-66
+app/src/test/java/com/nxd4s/app/pipeline/TestMasks.kt
+  s_d8be79819ae74c::t_4d1f16ac9509d4 1-11
+app/src/test/java/com/nxd4s/app/pipeline/FiltersTest.kt
+  s_d8be79819ae74c::t_316f943b92835a 1-42
+app/src/main/java/com/nxd4s/app/pipeline/Plane.kt
+  s_d8be79819ae74c::t_69de6e25103ddc 1-32
+app/src/main/java/com/nxd4s/app/pipeline/Filters.kt
+  s_d8be79819ae74c::t_69de6e25103ddc 1-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4d156f0a08d2778c2216e06a8f92b3c6913690f5",
+  "prompts": {},
+  "sessions": {
+    "s_d8be79819ae74c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "041a44d9-ac09-413a-8d79-8fdab2dc4c47",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CharlesTogle <charles3939togle@gmail.com>"
+    }
+  }
+}
