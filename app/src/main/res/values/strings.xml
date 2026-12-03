@@ -62,7 +62,7 @@
     <string name="stage_mask_title">Binary mask</string>
     <string name="stage_mask_desc">Pixels with a regularized probability of 0.50 or more are marked as lesion (white).</string>
     <string name="stage_cleaned_title">Clean-up</string>
-    <string name="stage_cleaned_desc">Marked regions that touch the edge of the photo (often lips, shadows or a dressing\'s edge) are dropped, then regions under a fifth of the size of the largest, then holes are filled. This step is not in the paper.</string>
+    <string name="stage_cleaned_desc">Marked regions that touch the edge of the photo (often lips, shadows or a dressing\'s edge) are dropped, then regions under a fifth of the size of the largest, then holes are filled.</string>
     <string name="stage_overlay_title">Lesion outline</string>
     <string name="stage_overlay_desc">The final mask drawn over the photo.</string>
 </resources>
