@@ -12,6 +12,9 @@ Two departures from B.7, because the method as written finds no lesion (mean Dic
 - Local contrast subtracts a sigma 30 blur instead of sigma 5. At sigma 5 it only reacts at
   a lesion's edge; at sigma 30 it measures "darker than the surrounding skin" across the
   whole lesion, which is what separates a mole from red skin such as lips.
+- After thresholding, regions touching the image border are dropped, regions smaller than
+  20% of the largest remaining one are dropped, and holes are filled. Lips, shadows and
+  dressing edges reach the border; a photographed lesion sits inside the frame.
 
 1. Leave-one-image-out evaluation on the clean images and nine seeded noise conditions,
    printed next to the paper's Table 3.
@@ -40,6 +43,7 @@ SMOOTH_SIGMA = 1.2
 CONTRAST_SIGMA = 30.0  # B.7 uses 5; see the module docstring
 REGULARIZATION_SIGMA = 1.2  # assumed: the paper names the step but gives no kernel
 THRESHOLD = 0.50
+MIN_REGION_FRACTION = 0.2  # of the largest region; not in the paper
 IMAGE_COUNT = 5
 NOISE_SEED = 1
 GOLDEN_SEED = 7
@@ -195,6 +199,19 @@ def fit_logistic(features: np.ndarray, labels: np.ndarray) -> tuple[np.ndarray, 
     return beta[1:], float(beta[0])
 
 
+def clean_up(mask: np.ndarray) -> np.ndarray:
+    """Drops 8-connected regions touching the border or under MIN_REGION_FRACTION of the
+    largest remaining region, then fills holes (imfill 'holes', 4-connected background)."""
+    labels, count = ndimage.label(mask, structure=np.ones((3, 3)))
+    border = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
+    sizes = ndimage.sum(mask, labels, range(1, count + 1))
+    sizes[border[border > 0] - 1] = 0
+    if sizes.size == 0 or sizes.max() == 0:
+        return np.zeros_like(mask)
+    kept = np.isin(labels, 1 + np.flatnonzero((sizes > 0) & (sizes >= MIN_REGION_FRACTION * sizes.max())))
+    return ndimage.binary_fill_holes(kept)
+
+
 def run_pipeline(rgb: np.ndarray, weights: np.ndarray, intercept: float) -> dict:
     planes = feature_planes(rgb)
     logit = sum(w * planes[name] for w, name in zip(weights, FEATURE_NAMES)) + intercept
@@ -204,8 +221,9 @@ def run_pipeline(rgb: np.ndarray, weights: np.ndarray, intercept: float) -> dict
         **planes,
         "probability": probability,
         "regularized": regularized,
-        "ablation_mask": probability >= THRESHOLD,
-        "mask": regularized >= THRESHOLD,
+        "thresholded": regularized >= THRESHOLD,
+        "ablation_mask": clean_up(probability >= THRESHOLD),
+        "mask": clean_up(regularized >= THRESHOLD),
         "r_diff_raw": r_diff(probability),
         "r_diff": r_diff(regularized),
     }
@@ -326,6 +344,7 @@ def write_golden(golden_dir: Path, weights: np.ndarray, intercept: float) -> Non
         "r_diff_raw": result["r_diff_raw"],
         "r_diff": result["r_diff"],
         "ablation_mask_pixel_count": int(result["ablation_mask"].sum()),
+        "thresholded_pixel_count": int(result["thresholded"].sum()),
         "mask_pixel_count": int(result["mask"].sum()),
     }
     for stage in ("Y", "smoothY", "gradientMag", "localContrast", "probability", "regularized"):

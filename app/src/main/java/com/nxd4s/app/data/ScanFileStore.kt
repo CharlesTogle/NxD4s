@@ -29,8 +29,18 @@ class ScanFileStore(filesDir: File) {
         return name
     }
 
-    fun read(directory: String): Map<Stage, Bitmap> = Stage.entries.associateWith { stage ->
-        BitmapFactory.decodeFile(file(directory, stage).path) ?: throw IOException("Missing ${stage.fileName}")
+    /**
+     * Reads a scan's stage images. A scan saved before a stage existed has no file for it and
+     * is shown without that stage; the final overlay must be there.
+     */
+    fun read(directory: String): Map<Stage, Bitmap> {
+        val images = Stage.entries.mapNotNull { stage ->
+            val file = file(directory, stage)
+            if (!file.isFile) return@mapNotNull null
+            stage to (BitmapFactory.decodeFile(file.path) ?: throw IOException("Unreadable ${stage.fileName}"))
+        }.toMap()
+        if (Stage.OVERLAY !in images) throw IOException("Missing ${Stage.OVERLAY.fileName}")
+        return images
     }
 
     fun file(directory: String, stage: Stage): File = File(folder(directory), stage.fileName)

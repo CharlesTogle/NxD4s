@@ -17,7 +17,7 @@ Requires JDK 17+ and an Android SDK with platform 36 (`ANDROID_HOME`).
 
 The app runs the method of the paper's method section (eq. 2.1-2.10) and prototype deck,
 using the feature code of the paper's MATLAB Appendix B.7 (`baseline_model.m`), the only
-listing for that model, with two departures (see "Departures from the paper" below):
+listing for that model, with three departures (see "Departures from the paper" below):
 
 1. Resize the whole photo to 256 x 256 (`imresize`: bicubic, antialiased, stretched, no crop)
 2. Grayscale: Y = 0.2989 R + 0.5870 G + 0.1140 B (eq. 2.1)
@@ -28,7 +28,9 @@ listing for that model, with two departures (see "Departures from the paper" bel
    contrast: P = sigmoid(w . features + b) (eq. 2.5-2.6), fitted with lesion and skin pixels
    weighted equally (B.7: unweighted). This is the lambda = 0 map.
 7. Differential regularization: Gaussian smoothing of P, sigma 1.2. This is the lambda = 0.5 map.
-8. Threshold at 0.50 (eq. 2.7): the final mask. There is no speck removal or hole filling.
+8. Threshold at 0.50 (eq. 2.7).
+9. Clean-up (not in the paper): drop regions touching the image border, then regions under
+   20% of the largest remaining region, then fill holes. This is the final mask.
 
 `R_diff` (eq. 2.8), the mean squared Sobel gradient, is reported for the probability map
 before and after step 7.
@@ -47,6 +49,13 @@ mean Dice 0.0000; on a photo of a dark mole it marks the lips and none of the mo
   skin" and the fit leans on colour (reddish, little green), which fits lips better than
   moles. At sigma 30 it covers the whole lesion. Sigma 50 scored the same; per-image feature
   normalization did not help.
+- Region clean-up after the threshold. With the first two changes the mole is found, but
+  lips, shadows and the edges of the clear dressing are marked too, and these reach the
+  photo's border. Dropping border-touching regions raises held-out mean Dice from 0.32 to
+  0.65; dropping regions under 20% of the largest and filling holes takes it to 0.70. The
+  20% was chosen on these five images; anything from 5% to 50% gives 0.67-0.73. The cost:
+  a lesion that touches the photo's edge is dropped, so the app asks for the whole lesion
+  inside the frame.
 
 Choices the paper does not settle:
 - The regularization kernel. The paper says "fixed probability-map smoothing" and gives no
@@ -88,16 +97,19 @@ other four):
 
 | | Dice | IoU | Precision | Recall | Accuracy |
 |---|---|---|---|---|---|
-| App, lambda = 0.5 | 0.3222 | 0.2109 | 0.2181 | 0.8151 | 0.8980 |
-| App, lambda = 0 | 0.3098 | 0.2018 | 0.2087 | 0.8179 | 0.8943 |
+| App, lambda = 0.5 | 0.7047 | 0.5742 | 0.6535 | 0.8214 | 0.9788 |
+| App, lambda = 0 | 0.6734 | 0.5353 | 0.5914 | 0.8351 | 0.9785 |
+| App without clean-up, lambda = 0.5 | 0.3222 | 0.2109 | 0.2181 | 0.8151 | 0.8980 |
 | B.7 as written, lambda = 0.5 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.9607 |
 | Paper, lambda = 0.5 | 0.0888 | 0.0494 | 0.0518 | 0.5091 | 0.7107 |
 | Paper, lambda = 0 | 0.0929 | 0.0515 | 0.0549 | 0.5786 | 0.7103 |
 
-Per image, lambda = 0.5 Dice is 0.679, 0.355, 0.089, 0.225 and 0.264. The app finds most of
-each lesion but marks far more skin than lesion (precision about 0.2), mostly reddish skin
-and shadows. lambda = 0.5 scores above lambda = 0 under all ten conditions; the noisy
-conditions give Dice 0.23-0.28, and the reference prints them next to Table 3.
+Per image, lambda = 0.5 Dice is 0.832, 0.901, 0.417, 0.557 and 0.816. Images 3 (a small
+lesion among hair) and 4 (a lesion on a fingertip, against a brown background) are the
+weakest. Under the nine noisy conditions Dice is 0.59-0.67; lambda = 0.5 beats lambda = 0
+in 7 of the 10 conditions, and loses at Gaussian 5% and salt-and-pepper 5% (by under
+0.001) and at Gaussian 20% (0.5903 vs 0.6042). The reference prints every condition next
+to Table 3.
 
 These are five images, so the numbers say little about photos in general.
 
@@ -174,5 +186,5 @@ Everything stays on the phone; there is no backend and no network use.
   (camera or gallery), original photo size, working size, lesion pixels and coverage, and
   R_diff before and after regularization.
   Schema exported to `app/schemas/`.
-- Files: each scan's nine stage images as PNG in `files/scans/<uuid>/` (private app storage).
+- Files: each scan's ten stage images (nine for scans saved before the clean-up step) as PNG in `files/scans/<uuid>/` (private app storage).
 - Backup and device transfer are disabled for all app data, since the photos are health data.

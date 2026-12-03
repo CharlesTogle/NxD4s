@@ -38,6 +38,7 @@ class GoldenPipelineTest {
 
     @Test
     fun masks_matchTheReference() {
+        assertEquals(expected.getInt("thresholded_pixel_count"), result.thresholded.count())
         assertEquals(expected.getInt("ablation_mask_pixel_count"), result.ablationMask.count())
         assertEquals(expected.getInt("mask_pixel_count"), result.mask.count())
         val sampled = expected.getString("mask")

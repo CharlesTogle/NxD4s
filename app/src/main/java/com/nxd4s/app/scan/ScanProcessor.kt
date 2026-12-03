@@ -21,7 +21,8 @@ object ScanProcessor {
             Stage.CONTRAST to StageRenderer.gray(result.contrast, stretch = true),
             Stage.PROBABILITY to StageRenderer.heatMap(result.probability),
             Stage.REGULARIZED to StageRenderer.heatMap(result.regularized),
-            Stage.MASK to StageRenderer.mask(result.mask),
+            Stage.MASK to StageRenderer.mask(result.thresholded),
+            Stage.CLEANED to StageRenderer.mask(result.mask),
             Stage.OVERLAY to StageRenderer.overlay(resized, result.mask),
         )
         return ScanOutput(images, result.lesionFraction, result.mask.count(), result.rDiffRaw, result.rDiff)

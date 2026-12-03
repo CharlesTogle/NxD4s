@@ -13,5 +13,6 @@ enum class Stage(@StringRes val title: Int, @StringRes val description: Int, val
     PROBABILITY(R.string.stage_probability_title, R.string.stage_probability_desc, "05-probability.png"),
     REGULARIZED(R.string.stage_regularized_title, R.string.stage_regularized_desc, "06-regularized.png"),
     MASK(R.string.stage_mask_title, R.string.stage_mask_desc, "07-mask.png"),
+    CLEANED(R.string.stage_cleaned_title, R.string.stage_cleaned_desc, "09-clean-up.png"),
     OVERLAY(R.string.stage_overlay_title, R.string.stage_overlay_desc, "08-overlay.png"),
 }

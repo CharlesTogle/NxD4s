@@ -8,7 +8,7 @@
     <string name="action_choose_photo">Choose from gallery</string>
     <string name="disclaimer">Research demo only. NxD4S outlines lesions for study; it does not diagnose skin disease. See a dermatologist about any skin concern.</string>
     <string name="tip_title">For a better photo</string>
-    <string name="tip_body">Fill the frame with the lesion, use even light, avoid glare and shadows, and keep the camera steady.</string>
+    <string name="tip_body">Keep the whole lesion inside the frame with some skin around it, use even light, avoid glare and shadows, and keep the camera steady.</string>
 
     <!-- History -->
     <string name="history_title">History</string>
@@ -38,7 +38,7 @@
     <string name="result_rdiff_raw_label">R_diff before regularization (λ = 0)</string>
     <string name="result_rdiff_label">R_diff after regularization (λ = 0.5)</string>
     <string name="result_rdiff_help">Mean squared change of the probability map between neighbouring pixels. Lower means a smoother map.</string>
-    <string name="result_limits">The predictor was fitted on only five photos. On those, tested one at a time on a model fitted to the other four, it found about 80% of each lesion, but most of what it marked was healthy skin (precision about 0.2). Expect the outline to be larger than the lesion, and to include red areas such as lips.</string>
+    <string name="result_limits">The predictor was fitted on only five photos. On those, tested one at a time on a model fitted to the other four, it found about 80% of each lesion, and about two thirds of what it marked was lesion. A lesion that touches the edge of the photo is dropped.</string>
     <string name="action_back">Back</string>
     <string name="action_done">Done</string>
     <string name="action_view_steps">View steps</string>
@@ -61,6 +61,8 @@
     <string name="stage_regularized_desc">The probability map is smoothed (Gaussian, σ = 1.2) so that neighbouring pixels agree. This is the regularized map (λ = 0.5).</string>
     <string name="stage_mask_title">Binary mask</string>
     <string name="stage_mask_desc">Pixels with a regularized probability of 0.50 or more are marked as lesion (white).</string>
+    <string name="stage_cleaned_title">Clean-up</string>
+    <string name="stage_cleaned_desc">Marked regions that touch the edge of the photo (often lips, shadows or a dressing\'s edge) are dropped, then regions under a fifth of the size of the largest, then holes are filled. This step is not in the paper.</string>
     <string name="stage_overlay_title">Lesion outline</string>
     <string name="stage_overlay_desc">The final mask drawn over the photo.</string>
 </resources>

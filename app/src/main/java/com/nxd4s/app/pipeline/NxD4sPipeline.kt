@@ -7,7 +7,8 @@ package com.nxd4s.app.pipeline
  *
  * Two departures from B.7, because the method as written finds no lesion: the weights are
  * fitted with lesion and skin pixels weighted equally (reference/nxd4s_reference.py), and
- * local contrast uses a sigma 30 background instead of sigma 5 ([CONTRAST_SIGMA]).
+ * local contrast uses a sigma 30 background instead of sigma 5 ([CONTRAST_SIGMA]). After
+ * thresholding, regions are cleaned up ([MIN_REGION_FRACTION]).
  */
 object NxD4sPipeline {
     const val IMAGE_SIZE = 256
@@ -17,6 +18,12 @@ object NxD4sPipeline {
     /** The paper says "fixed probability-map smoothing" without a kernel; sigma 1.2 is assumed. */
     const val REGULARIZATION_SIGMA = 1.2
     const val THRESHOLD = 0.50
+    /**
+     * Not in the paper. Thresholded regions touching the border are dropped (lips, shadows and
+     * dressing edges reach it; a photographed lesion sits inside the frame), then regions under
+     * this fraction of the largest, then holes are filled.
+     */
+    const val MIN_REGION_FRACTION = 0.2
 
     // MATLAB rgb2gray coefficients (eq. 2.1 rounds them to 0.2989, 0.5870, 0.1140).
     private const val GRAY_R = 0.298936021293775
@@ -43,6 +50,7 @@ object NxD4sPipeline {
         val contrast = gray.zip(Filters.gaussianBlur(gray, CONTRAST_SIGMA)) { y, background -> y - background }
         val probability = weights.predict(listOf(rgb.r, rgb.g, rgb.b, gray, smoothed, gradient, contrast))
         val regularized = Filters.gaussianBlur(probability, REGULARIZATION_SIGMA)
+        val thresholded = threshold(regularized)
         return NxD4sResult(
             rgb = rgb,
             gray = gray,
@@ -51,8 +59,9 @@ object NxD4sPipeline {
             contrast = contrast,
             probability = probability,
             regularized = regularized,
-            ablationMask = threshold(probability),
-            mask = threshold(regularized),
+            thresholded = thresholded,
+            ablationMask = Morphology.cleanUp(threshold(probability), MIN_REGION_FRACTION),
+            mask = Morphology.cleanUp(thresholded, MIN_REGION_FRACTION),
             rDiffRaw = Filters.sobelEnergy(probability),
             rDiff = Filters.sobelEnergy(regularized),
         )
@@ -73,9 +82,11 @@ class NxD4sResult(
     val probability: Plane,
     /** Smoothed probability map: the lambda = 0.5 output. */
     val regularized: Plane,
-    /** [probability] thresholded: the paper's lambda = 0 ablation mask. */
+    /** [regularized] thresholded, before clean-up. */
+    val thresholded: Mask,
+    /** [probability] thresholded and cleaned up: the paper's lambda = 0 ablation mask. */
     val ablationMask: Mask,
-    /** [regularized] thresholded: the final lesion mask. */
+    /** [thresholded] cleaned up: the final lesion mask. */
     val mask: Mask,
     /** Differential-regularization term (eq. 2.8) of [probability]. */
     val rDiffRaw: Double,

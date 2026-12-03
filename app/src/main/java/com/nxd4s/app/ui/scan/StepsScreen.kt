@@ -50,11 +50,12 @@ fun StepsScreen(output: ScanOutput, onBack: () -> Unit, onViewResult: () -> Unit
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.padding(padding),
         ) {
-            itemsIndexed(stepStages) { index, stage ->
+            val shown = stepStages.filter { it in output.images }
+            itemsIndexed(shown) { index, stage ->
                 ElevatedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            stringResource(R.string.step_number, index + 1, stepStages.size),
+                            stringResource(R.string.step_number, index + 1, shown.size),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
