@@ -1,0 +1,15 @@
+<!-- Lesion outline inside a scan frame. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M36,44 V36 H44 M64,36 H72 V44 M72,64 V72 H64 M44,72 H36 V64" />
+    <path
+        android:fillColor="#9CF1F0"
+        android:pathData="M54,42 C62,42 66,48 65,55 C64,63 58,67 52,66 C45,65 42,59 43,52 C44,46 48,42 54,42 Z" />
+</vector>
