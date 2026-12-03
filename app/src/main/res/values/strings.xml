@@ -10,10 +10,21 @@
     <string name="tip_title">For a better photo</string>
     <string name="tip_body">Fill the frame with the lesion, use even light, avoid glare and shadows, and keep the camera steady.</string>
 
+    <!-- History -->
+    <string name="history_title">History</string>
+    <string name="history_empty">No scans yet. Take a photo to start.</string>
+    <string name="history_item_summary">%1$.1f%% lesion · %2$s</string>
+    <string name="source_camera">Camera</string>
+    <string name="source_gallery">Gallery</string>
+    <string name="action_delete_scan">Delete scan from %1$s</string>
+    <string name="delete_title">Delete this scan?</string>
+    <string name="delete_body">The scan from %1$s and all its step images will be removed from this phone. This cannot be undone.</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+
     <!-- Processing -->
     <string name="processing">Running NxD4S…</string>
-    <string name="error_image">Could not read that image. Try another photo.</string>
-    <string name="action_dismiss">Dismiss</string>
+    <string name="error_image">Could not process that photo. Try another one.</string>
 
     <!-- Steps and result -->
     <string name="steps_title">Pipeline steps</string>

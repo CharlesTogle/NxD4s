@@ -19,7 +19,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.nxd4s.app.R
+import com.nxd4s.app.ui.home.HistoryViewModel
 import com.nxd4s.app.ui.home.HomeScreen
+import com.nxd4s.app.ui.home.SOURCE_CAMERA
+import com.nxd4s.app.ui.home.SOURCE_GALLERY
 import com.nxd4s.app.ui.scan.ResultScreen
 import com.nxd4s.app.ui.scan.ScanEvent
 import com.nxd4s.app.ui.scan.ScanViewModel
@@ -32,10 +35,11 @@ private object Routes {
 }
 
 @Composable
-fun NxD4sApp(scanViewModel: ScanViewModel = viewModel()) {
+fun NxD4sApp(scanViewModel: ScanViewModel = viewModel(), historyViewModel: HistoryViewModel = viewModel()) {
     val navController = rememberNavController()
     val processing by scanViewModel.processing.collectAsStateWithLifecycle()
     val current by scanViewModel.current.collectAsStateWithLifecycle()
+    val history by historyViewModel.scans.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage = stringResource(R.string.error_image)
 
@@ -43,16 +47,17 @@ fun NxD4sApp(scanViewModel: ScanViewModel = viewModel()) {
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         val uri = pendingCapture
         pendingCapture = null
-        if (saved && uri != null) scanViewModel.process(uri)
+        if (saved && uri != null) scanViewModel.process(uri, SOURCE_CAMERA)
     }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scanViewModel.process(uri)
+        if (uri != null) scanViewModel.process(uri, SOURCE_GALLERY)
     }
 
     LaunchedEffect(Unit) {
         scanViewModel.events.collect { event ->
             when (event) {
                 ScanEvent.Ready -> navController.navigate(Routes.STEPS) { launchSingleTop = true }
+                ScanEvent.Opened -> navController.navigate(Routes.RESULT) { launchSingleTop = true }
                 ScanEvent.Failed -> snackbarHostState.showSnackbar(errorMessage)
             }
         }
@@ -63,6 +68,10 @@ fun NxD4sApp(scanViewModel: ScanViewModel = viewModel()) {
             HomeScreen(
                 processing = processing,
                 snackbarHostState = snackbarHostState,
+                history = history,
+                thumbnail = historyViewModel::thumbnail,
+                onOpenScan = { scanViewModel.open(it.id) },
+                onDeleteScan = historyViewModel::delete,
                 onTakePhoto = {
                     val uri = scanViewModel.newCaptureUri()
                     pendingCapture = uri
@@ -87,7 +96,11 @@ fun NxD4sApp(scanViewModel: ScanViewModel = viewModel()) {
                 ResultScreen(
                     output = output,
                     onBack = { navController.popBackStack() },
-                    onViewSteps = { navController.popBackStack() },
+                    onViewSteps = {
+                        if (!navController.popBackStack(Routes.STEPS, inclusive = false)) {
+                            navController.navigate(Routes.STEPS)
+                        }
+                    },
                     onDone = { navController.popBackStack(Routes.HOME, inclusive = false) },
                 )
             }

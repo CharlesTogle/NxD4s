@@ -1,18 +1,18 @@
 package com.nxd4s.app.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -41,17 +41,24 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nxd4s.app.R
+import com.nxd4s.app.data.ScanEntity
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     processing: Boolean,
     snackbarHostState: SnackbarHostState,
+    history: List<ScanEntity>?,
+    thumbnail: (ScanEntity) -> File,
     onTakePhoto: () -> Unit,
     onChoosePhoto: () -> Unit,
+    onOpenScan: (ScanEntity) -> Unit,
+    onDeleteScan: (ScanEntity) -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
@@ -68,24 +75,43 @@ fun HomeScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        LazyColumn(
+            modifier = Modifier.padding(padding),
+            contentPadding = PaddingValues(bottom = 88.dp), // keeps the last row clear of the FAB
         ) {
-            Text(stringResource(R.string.home_intro), style = MaterialTheme.typography.bodyLarge)
-            OutlinedButton(onClick = onChoosePhoto, enabled = !processing) {
-                Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.action_choose_photo))
+            item {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(stringResource(R.string.home_intro), style = MaterialTheme.typography.bodyLarge)
+                    OutlinedButton(onClick = onChoosePhoto, enabled = !processing) {
+                        Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.action_choose_photo))
+                    }
+                    OutlinedCard(Modifier.fillMaxWidth()) {
+                        InfoRow(Icons.Outlined.Lightbulb, stringResource(R.string.tip_title), stringResource(R.string.tip_body))
+                    }
+                    DisclaimerCard()
+                    Text(
+                        stringResource(R.string.history_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+                    )
+                }
             }
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                InfoRow(Icons.Outlined.Lightbulb, stringResource(R.string.tip_title), stringResource(R.string.tip_body))
+            when {
+                history == null -> Unit
+                history.isEmpty() -> item {
+                    Text(
+                        stringResource(R.string.history_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+                else -> items(history, key = { it.id }) { scan ->
+                    HistoryItem(scan, thumbnail(scan), onOpen = { onOpenScan(scan) }, onDelete = { onDeleteScan(scan) })
+                }
             }
-            DisclaimerCard()
-            Spacer(Modifier.height(88.dp)) // keeps content clear of the FAB
         }
     }
     if (processing) ProcessingOverlay()

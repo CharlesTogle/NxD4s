@@ -9,12 +9,15 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.IOException
 import kotlin.math.min
 
+/** A decoded photo: upright, centre-cropped square, plus the original photo's size. */
+class DecodedPhoto(val square: Bitmap, val originalWidth: Int, val originalHeight: Int)
+
 /** Loads a photo upright, downsampled, and centre-cropped to a square. */
 object PhotoDecoder {
     /** Decoding stops halving above this short side; 4x the 256 px working size is plenty. */
     private const val TARGET_SHORT_SIDE = 1024
 
-    fun decodeSquare(resolver: ContentResolver, uri: Uri): Bitmap {
+    fun decodeSquare(resolver: ContentResolver, uri: Uri): DecodedPhoto {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         val shortSide = min(bounds.outWidth, bounds.outHeight)
@@ -28,7 +31,13 @@ object PhotoDecoder {
         }
         val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
             ?: throw IOException("Could not decode image")
-        return centerSquare(rotateUpright(decoded, readOrientation(resolver, uri)))
+        val upright = rotateUpright(decoded, readOrientation(resolver, uri))
+        val scale = bounds.outWidth.toDouble() / decoded.width
+        return DecodedPhoto(
+            square = centerSquare(upright),
+            originalWidth = (upright.width * scale).toInt(),
+            originalHeight = (upright.height * scale).toInt(),
+        )
     }
 
     private fun readOrientation(resolver: ContentResolver, uri: Uri): Int =

@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nxd4s.app.NxD4sApplication
 import com.nxd4s.app.scan.PhotoDecoder
 import com.nxd4s.app.scan.ScanOutput
 import com.nxd4s.app.scan.ScanProcessor
@@ -20,6 +21,7 @@ import java.io.File
 
 /** Holds the scan being viewed and runs the pipeline off the main thread. */
 class ScanViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = (application as NxD4sApplication).scanRepository
 
     private val _processing = MutableStateFlow(false)
     val processing: StateFlow<Boolean> = _processing
@@ -38,19 +40,44 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         return FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
     }
 
-    fun process(uri: Uri) {
+    /** Runs NxD4S on a photo and saves the scan to history. [source] is "camera" or "gallery". */
+    fun process(uri: Uri, source: String) {
         if (_processing.value) return
         _processing.value = true
         viewModelScope.launch {
             try {
-                val output = withContext(Dispatchers.Default) {
-                    ScanProcessor.process(PhotoDecoder.decodeSquare(getApplication<Application>().contentResolver, uri))
+                val photo = withContext(Dispatchers.IO) {
+                    PhotoDecoder.decodeSquare(getApplication<Application>().contentResolver, uri)
                 }
+                val output = withContext(Dispatchers.Default) { ScanProcessor.process(photo.square) }
+                repository.save(output, source, photo.originalWidth, photo.originalHeight)
                 _current.value = output
                 _events.send(ScanEvent.Ready)
             } catch (e: Exception) {
                 // No image content or Uri in the log: photos are health data.
                 Log.w(TAG, "Processing failed: ${e.javaClass.simpleName}")
+                _events.send(ScanEvent.Failed)
+            } finally {
+                _processing.value = false
+            }
+        }
+    }
+
+    /** Shows a saved scan from history. */
+    fun open(id: Long) {
+        if (_processing.value) return
+        _processing.value = true
+        viewModelScope.launch {
+            try {
+                val output = repository.load(id)
+                if (output == null) {
+                    _events.send(ScanEvent.Failed)
+                } else {
+                    _current.value = output
+                    _events.send(ScanEvent.Opened)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Opening scan failed: ${e.javaClass.simpleName}")
                 _events.send(ScanEvent.Failed)
             } finally {
                 _processing.value = false
@@ -64,6 +91,9 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 sealed interface ScanEvent {
+    /** A new photo was processed: show its steps. */
     data object Ready : ScanEvent
+    /** A saved scan was opened: show its final output. */
+    data object Opened : ScanEvent
     data object Failed : ScanEvent
 }

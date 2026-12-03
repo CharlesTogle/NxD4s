@@ -68,3 +68,13 @@ What cannot be reproduced from the published MATLAB code:
   seeded runs and check the findings (retention, ordering) instead of each value.
 - Clean recall and accuracy with the PDF-extracted images (0.61 / 0.62 vs 0.51 / 0.71);
   that test is `@Ignore`d until the team's original files are used.
+
+## Storage
+
+Everything stays on the phone; there is no backend and no network use.
+
+- SQLite (Room, `nxd4s.db`): one `scans` row per scan with its metadata: time, source
+  (camera or gallery), original photo size, working size, lesion pixels and coverage, R_diff.
+  Schema exported to `app/schemas/`.
+- Files: each scan's ten stage images as PNG in `files/scans/<uuid>/` (private app storage).
+- Backup and device transfer are disabled for all app data, since the photos are health data.

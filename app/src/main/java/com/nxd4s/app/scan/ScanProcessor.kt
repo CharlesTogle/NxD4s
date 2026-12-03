@@ -2,6 +2,7 @@ package com.nxd4s.app.scan
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.core.graphics.scale
 import com.nxd4s.app.pipeline.NxD4sPipeline
 import com.nxd4s.app.pipeline.Plane
 import kotlin.math.roundToInt
@@ -12,7 +13,7 @@ object ScanProcessor {
     fun process(squarePhoto: Bitmap): ScanOutput {
         val result = NxD4sPipeline.run(toGray(squarePhoto))
         val size = NxD4sPipeline.IMAGE_SIZE
-        val photo = Bitmap.createScaledBitmap(squarePhoto, size, size, true)
+        val photo = squarePhoto.scale(size, size)
         val images = mapOf(
             Stage.ORIGINAL to photo,
             Stage.GRAYSCALE to StageRenderer.gray(result.gray),
