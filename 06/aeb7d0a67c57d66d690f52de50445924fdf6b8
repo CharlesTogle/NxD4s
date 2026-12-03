@@ -1,0 +1,19 @@
+README.md
+  s_ff9fd2142da20e::t_1acf9c4e54875c 92-138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "06aeb7d0a67c57d66d690f52de50445924fdf6b8",
+  "prompts": {},
+  "sessions": {
+    "s_ff9fd2142da20e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c30cbfcf-622b-47bf-b5cf-fad30b1baa25",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CharlesTogle <charles3939togle@gmail.com>"
+    }
+  }
+}
