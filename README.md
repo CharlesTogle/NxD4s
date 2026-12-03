@@ -89,6 +89,53 @@ listings and text do not say what was done differently (Appendix B.8 samples equ
 of lesion and skin pixels, but for a different model). The nine noisy conditions give the
 same picture; the reference prints them next to Table 3.
 
+### Why no version of the app can match Table 3 or Table 6
+
+Checked by re-implementing each Appendix B script in numpy on the five photos (MATLAB was
+not run; the scripts are in `../matlab/`).
+
+No published script produces Table 3 or Table 6:
+- B.13 (`nxd4s_segmentation_metrics.m`), the only script that scores all ten conditions,
+  compares an Otsu threshold with the hand-built score this app used before
+  (`contrast / (1 + 2 x edge)`, threshold 0.52). It has no logistic predictor, no lambda and
+  no accuracy, all of which Table 3 reports.
+- In B.9-B.11, lambda only weights a loss number. The mask is
+  `1 - mat2gray(imgaussfilt(gray, 1.2)) >= 0.50` for every lambda, so these scripts cannot
+  give different lambda = 0 and lambda = 0.5 results. Table 6 shows them differing (image 1
+  Dice 0.0109 vs 0.0320, image 5 recall 0.0323 vs 0.3548).
+- B.11's convergence curve is drawn from a formula (`finalLoss = initialLoss * 0.18` with
+  an exponential decay), not from training.
+
+No script reproduces Table 6 image by image (clean, Dice):
+
+| Image | Table 6, lambda = 0.5 | B.13 score | B.9 dark-pixel mask | This app |
+|---|---|---|---|---|
+| 1 | 0.0109 | 0.1509 | 0.4018 | 0.0000 |
+| 2 | 0.2374 | 0.1067 | 0.2267 | 0.0000 |
+| 3 | 0.0139 | 0.0394 | 0.0125 | 0.0000 |
+| 4 | 0.1816 | 0.1372 | 0.1707 | 0.0000 |
+| 5 | 0.0001 | 0.0011 | 0.0022 | 0.0000 |
+
+B.13's mean Dice (0.0870) is close to Table 3's 0.0888, but the per-image values are not,
+so that closeness is a coincidence of averages.
+
+The reference masks differ from the ones the paper scored against. Solving Table 6's
+precision, recall and accuracy for each lesion's size:
+
+| Image | Lesion pixels in the paper | Mask here (from Figure 4) |
+|---|---|---|
+| 1 | about 1,744 | 4,737 |
+| 2 | 3,144 (matches the worked example) | 2,591 |
+| 3 | about 133 | 156 |
+| 4 | about 5,849 | 2,729 |
+| 5 | about 30 | 34 |
+
+Images 1 and 4 differ by a factor of 2 to 3, which neither the 225 px figure crop nor
+numpy-vs-MATLAB differences explain, and no reordering of the masks fixes it.
+
+Matching the paper needs two things from its authors: the script that produced Table 3 and
+Table 6, and the original `mask1..5.png` files.
+
 ## Tests
 
 ```
