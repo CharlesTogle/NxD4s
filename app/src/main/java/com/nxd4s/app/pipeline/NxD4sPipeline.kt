@@ -1,62 +1,80 @@
 package com.nxd4s.app.pipeline
 
 /**
- * The NxD4S lesion-delineation pipeline, as run for the paper's published results
- * (MATLAB Appendix B.12/B.13).
+ * The NxD4S lesion-delineation method of the paper's method section (eq. 2.1-2.10), with
+ * the feature code of its MATLAB Appendix B.7: a pixel-level logistic predictor, thresholded
+ * at 0.50, with differential regularization applied to the probability map.
  */
 object NxD4sPipeline {
     const val IMAGE_SIZE = 256
     const val SMOOTH_SIGMA = 1.2
-    const val BACKGROUND_SIGMA = 8.0
-    const val EDGE_WEIGHT = 2.0
-    const val THRESHOLD = 0.52
-    const val MIN_REGION_PIXELS = 10
+    const val CONTRAST_SIGMA = 5.0
+    /** The paper says "fixed probability-map smoothing" without a kernel; sigma 1.2 is assumed. */
+    const val REGULARIZATION_SIGMA = 1.2
+    const val THRESHOLD = 0.50
 
-    /** Full pipeline from a grayscale photo of any size: [prepare], then [segment]. */
-    fun run(photoGray: Plane): NxD4sResult = segment(prepare(photoGray))
+    // MATLAB rgb2gray coefficients (eq. 2.1 rounds them to 0.2989, 0.5870, 0.1140).
+    private const val GRAY_R = 0.298936021293775
+    private const val GRAY_G = 0.587043074451121
+    private const val GRAY_B = 0.114020904255103
 
-    /** Centre square crop and resize to the working size, values kept in [0, 1]. */
-    fun prepare(photoGray: Plane): Plane {
-        val square = Resize.centerSquare(photoGray)
-        return Resize.bicubic(square, IMAGE_SIZE, IMAGE_SIZE).map { it.coerceIn(0.0, 1.0) }
-    }
+    /** Full method from a photo of any size: [prepare], then [segment]. */
+    fun run(photo: RgbImage, weights: LogisticWeights): NxD4sResult = segment(prepare(photo), weights)
 
-    /** Pipeline steps on an image that is already the working size, values in [0, 1]. */
-    fun segment(gray: Plane): NxD4sResult {
-        val smoothed = Filters.normalize(Filters.gaussianBlur(gray, SMOOTH_SIGMA))
-        val background = Filters.gaussianBlur(smoothed, BACKGROUND_SIGMA)
-        val probability = Filters.normalize(background.zip(smoothed) { b, s -> b - s })
-        val edges = Filters.gradientMagnitude(smoothed)
-        val regularized = Filters.normalize(probability.zip(edges) { p, g -> p / (1 + EDGE_WEIGHT * g) })
-        val thresholded = Mask(gray.width, gray.height, BooleanArray(regularized.data.size) {
-            regularized.data[it] >= THRESHOLD
+    /** imresize(photo, [256 256]): the whole photo is stretched to the working size, not cropped. */
+    fun prepare(photo: RgbImage): RgbImage =
+        RgbImage(resizeChannel(photo.r), resizeChannel(photo.g), resizeChannel(photo.b))
+
+    /** One channel of [prepare], for callers that hold a large photo one channel at a time. */
+    fun resizeChannel(channel: Plane): Plane = Resize.bicubic(channel, IMAGE_SIZE, IMAGE_SIZE)
+
+    /** The method on an image that is already the working size. */
+    fun segment(rgb: RgbImage, weights: LogisticWeights): NxD4sResult {
+        val gray = Plane(rgb.width, rgb.height, DoubleArray(rgb.r.data.size) {
+            GRAY_R * rgb.r.data[it] + GRAY_G * rgb.g.data[it] + GRAY_B * rgb.b.data[it]
         })
-        val mask = Morphology.fillHoles(Morphology.removeSmallRegions(thresholded, MIN_REGION_PIXELS))
+        val smoothed = Filters.gaussianBlur(gray, SMOOTH_SIGMA)
+        val gradient = Filters.centralGradientMagnitude(smoothed)
+        val contrast = gray.zip(Filters.gaussianBlur(gray, CONTRAST_SIGMA)) { y, background -> y - background }
+        val probability = weights.predict(listOf(rgb.r, rgb.g, rgb.b, gray, smoothed, gradient, contrast))
+        val regularized = Filters.gaussianBlur(probability, REGULARIZATION_SIGMA)
         return NxD4sResult(
+            rgb = rgb,
             gray = gray,
             smoothed = smoothed,
-            background = background,
+            gradient = gradient,
+            contrast = contrast,
             probability = probability,
-            edges = edges,
             regularized = regularized,
-            thresholded = thresholded,
-            mask = mask,
+            ablationMask = threshold(probability),
+            mask = threshold(regularized),
+            rDiffRaw = Filters.sobelEnergy(probability),
             rDiff = Filters.sobelEnergy(regularized),
         )
     }
+
+    private fun threshold(plane: Plane) =
+        Mask(plane.width, plane.height, BooleanArray(plane.data.size) { plane.data[it] >= THRESHOLD })
 }
 
-/** Every intermediate step, so the app can show the pipeline stage by stage. */
+/** Every intermediate step, so the app can show the method stage by stage. */
 class NxD4sResult(
+    val rgb: RgbImage,
     val gray: Plane,
     val smoothed: Plane,
-    val background: Plane,
+    val gradient: Plane,
+    val contrast: Plane,
+    /** Logistic probability map: the lambda = 0 output. */
     val probability: Plane,
-    val edges: Plane,
+    /** Smoothed probability map: the lambda = 0.5 output. */
     val regularized: Plane,
-    val thresholded: Mask,
+    /** [probability] thresholded: the paper's lambda = 0 ablation mask. */
+    val ablationMask: Mask,
+    /** [regularized] thresholded: the final lesion mask. */
     val mask: Mask,
-    /** Differential-regularization term: mean squared Sobel gradient of [regularized]. */
+    /** Differential-regularization term (eq. 2.8) of [probability]. */
+    val rDiffRaw: Double,
+    /** Differential-regularization term (eq. 2.8) of [regularized]. */
     val rDiff: Double,
 ) {
     val lesionFraction: Double get() = mask.count().toDouble() / mask.data.size

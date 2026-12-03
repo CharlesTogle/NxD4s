@@ -5,11 +5,19 @@ import android.graphics.Color
 import com.nxd4s.app.pipeline.Filters
 import com.nxd4s.app.pipeline.Mask
 import com.nxd4s.app.pipeline.Plane
+import com.nxd4s.app.pipeline.RgbImage
+import kotlin.math.roundToInt
 
 /** Turns pipeline planes and masks into bitmaps for display and saving. */
 object StageRenderer {
     private const val LESION_COLOR = 0xFFE53935.toInt()
     private const val FILL_ALPHA = 0.45f
+
+    /** Colour image; values outside [0, 1], which bicubic resizing can produce, are clipped. */
+    fun rgb(image: RgbImage): Bitmap = bitmap(image.width, image.height) { i ->
+        fun level(plane: Plane) = (plane.data[i].coerceIn(0.0, 1.0) * 255).roundToInt()
+        Color.rgb(level(image.r), level(image.g), level(image.b))
+    }
 
     /** Grayscale image; [stretch] rescales to the full range so faint stages stay visible. */
     fun gray(plane: Plane, stretch: Boolean = false): Bitmap {

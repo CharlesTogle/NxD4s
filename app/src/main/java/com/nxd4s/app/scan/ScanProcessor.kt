@@ -2,42 +2,41 @@ package com.nxd4s.app.scan
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import androidx.core.graphics.scale
+import com.nxd4s.app.pipeline.LogisticWeights
 import com.nxd4s.app.pipeline.NxD4sPipeline
 import com.nxd4s.app.pipeline.Plane
-import kotlin.math.roundToInt
+import com.nxd4s.app.pipeline.RgbImage
 
-/** Runs the NxD4S pipeline on a square photo and renders every stage. CPU-bound: call off the main thread. */
+/** Runs the NxD4S method on a photo and renders every stage. CPU-bound: call off the main thread. */
 object ScanProcessor {
 
-    fun process(squarePhoto: Bitmap): ScanOutput {
-        val result = NxD4sPipeline.run(toGray(squarePhoto))
-        val size = NxD4sPipeline.IMAGE_SIZE
-        val photo = squarePhoto.scale(size, size)
+    fun process(photo: Bitmap, weights: LogisticWeights): ScanOutput {
+        val result = NxD4sPipeline.segment(toWorkingSize(photo), weights)
+        val resized = StageRenderer.rgb(result.rgb)
         val images = mapOf(
-            Stage.ORIGINAL to photo,
+            Stage.ORIGINAL to resized,
             Stage.GRAYSCALE to StageRenderer.gray(result.gray),
             Stage.SMOOTHED to StageRenderer.gray(result.smoothed),
-            Stage.BACKGROUND to StageRenderer.gray(result.background),
+            Stage.GRADIENT to StageRenderer.gray(result.gradient, stretch = true),
+            Stage.CONTRAST to StageRenderer.gray(result.contrast, stretch = true),
             Stage.PROBABILITY to StageRenderer.heatMap(result.probability),
-            Stage.EDGES to StageRenderer.gray(result.edges, stretch = true),
             Stage.REGULARIZED to StageRenderer.heatMap(result.regularized),
-            Stage.THRESHOLDED to StageRenderer.mask(result.thresholded),
             Stage.MASK to StageRenderer.mask(result.mask),
-            Stage.OVERLAY to StageRenderer.overlay(photo, result.mask),
+            Stage.OVERLAY to StageRenderer.overlay(resized, result.mask),
         )
-        return ScanOutput(images, result.lesionFraction, result.mask.count(), result.rDiff)
+        return ScanOutput(images, result.lesionFraction, result.mask.count(), result.rDiffRaw, result.rDiff)
     }
 
-    /** rgb2gray with MATLAB's weights, rounded to 8 bits as MATLAB does for uint8 input. */
-    private fun toGray(bitmap: Bitmap): Plane {
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        return Plane(bitmap.width, bitmap.height, DoubleArray(pixels.size) {
-            val c = pixels[it]
-            val gray = 0.298936021293775 * Color.red(c) + 0.587043074451121 * Color.green(c) +
-                0.114020904255103 * Color.blue(c)
-            gray.roundToInt() / 255.0
-        })
+    /**
+     * im2double, then imresize to 256 x 256 without cropping. Each colour channel is resized
+     * before the next is read, so a large photo is never held as three full-size planes.
+     */
+    private fun toWorkingSize(photo: Bitmap): RgbImage {
+        val pixels = IntArray(photo.width * photo.height)
+        photo.getPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
+        fun channel(value: (Int) -> Int): Plane = NxD4sPipeline.resizeChannel(
+            Plane(photo.width, photo.height, DoubleArray(pixels.size) { value(pixels[it]) / 255.0 }),
+        )
+        return RgbImage(channel(Color::red), channel(Color::green), channel(Color::blue))
     }
 }

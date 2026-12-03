@@ -5,16 +5,8 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 
-/** Cropping and resizing, matching MATLAB imresize's default bicubic with antialiasing. */
+/** Resizing that matches MATLAB imresize's default: bicubic with antialiasing. */
 object Resize {
-
-    /** Largest centred square; photos are cropped to this before resizing so lesions are not squashed. */
-    fun centerSquare(plane: Plane): Plane {
-        val side = min(plane.width, plane.height)
-        val left = (plane.width - side) / 2
-        val top = (plane.height - side) / 2
-        return Plane(side, side, DoubleArray(side * side) { plane[left + it % side, top + it / side] })
-    }
 
     /** Bicubic resize; when shrinking, the kernel is widened so every source pixel contributes. */
     fun bicubic(plane: Plane, width: Int, height: Int): Plane {
@@ -32,16 +24,15 @@ object Resize {
         val lines = if (alongX) plane.height else plane.width
         for (o in 0 until size) {
             val center = (o + 0.5) / scale - 0.5
-            // Taps outside the image are dropped and the rest renormalized (as Pillow does),
-            // so edge pixels are not over-weighted.
-            val first = floor(center - support).toInt().coerceAtLeast(0)
-            val last = ceil(center + support).toInt().coerceAtMost(inSize - 1)
+            // A tap outside the image takes the edge pixel's value, as imresize does.
+            val first = floor(center - support).toInt()
+            val last = ceil(center + support).toInt()
             val weights = DoubleArray(last - first + 1) { cubic(kernelScale * (center - (first + it))) }
             val total = weights.sum()
             for (line in 0 until lines) {
                 var sum = 0.0
                 for (k in weights.indices) {
-                    val source = first + k
+                    val source = (first + k).coerceIn(0, inSize - 1)
                     sum += weights[k] * if (alongX) plane[source, line] else plane[line, source]
                 }
                 val value = sum / total

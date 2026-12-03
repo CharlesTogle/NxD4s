@@ -61,9 +61,14 @@ fun ResultScreen(output: ScanOutput, onBack: () -> Unit, onViewSteps: () -> Unit
                 )
                 HorizontalDivider()
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.result_rdiff_label)) },
+                    headlineContent = { Text(stringResource(R.string.result_rdiff_raw_label)) },
                     supportingContent = { Text(stringResource(R.string.result_rdiff_help)) },
-                    trailingContent = { Text(String.format(Locale.US, "%.4f", output.rDiff)) },
+                    trailingContent = { Text(String.format(Locale.US, "%.6f", output.rDiffRaw)) },
+                )
+                HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.result_rdiff_label)) },
+                    trailingContent = { Text(String.format(Locale.US, "%.6f", output.rDiff)) },
                 )
             }
             Text(

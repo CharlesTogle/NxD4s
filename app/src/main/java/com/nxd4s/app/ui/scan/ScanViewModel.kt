@@ -22,6 +22,7 @@ import java.io.File
 /** Holds the scan being viewed and runs the pipeline off the main thread. */
 class ScanViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as NxD4sApplication).scanRepository
+    private val weights get() = getApplication<NxD4sApplication>().weights
 
     private val _processing = MutableStateFlow(false)
     val processing: StateFlow<Boolean> = _processing
@@ -47,9 +48,9 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val photo = withContext(Dispatchers.IO) {
-                    PhotoDecoder.decodeSquare(getApplication<Application>().contentResolver, uri)
+                    PhotoDecoder.decode(getApplication<Application>().contentResolver, uri)
                 }
-                val output = withContext(Dispatchers.Default) { ScanProcessor.process(photo.square) }
+                val output = withContext(Dispatchers.Default) { ScanProcessor.process(photo.photo, weights) }
                 repository.save(output, source, photo.originalWidth, photo.originalHeight)
                 _current.value = output
                 _events.send(ScanEvent.Ready)

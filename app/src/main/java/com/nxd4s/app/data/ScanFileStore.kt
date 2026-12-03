@@ -9,7 +9,7 @@ import java.util.UUID
 
 /** Stage images as PNG files, one folder per scan, in the app's private storage. */
 class ScanFileStore(filesDir: File) {
-    private val root = File(filesDir, "scans")
+    private val root = root(filesDir)
 
     /** Writes every stage image to a new folder and returns its name. */
     fun write(images: Map<Stage, Bitmap>): String {
@@ -45,7 +45,10 @@ class ScanFileStore(filesDir: File) {
         return File(root, directory)
     }
 
-    private companion object {
-        val UUID_PATTERN = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    companion object {
+        /** The folder holding every scan's folder. */
+        fun root(filesDir: File) = File(filesDir, "scans")
+
+        private val UUID_PATTERN = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
     }
 }

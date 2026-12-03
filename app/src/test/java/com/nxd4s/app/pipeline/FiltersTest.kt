@@ -39,4 +39,14 @@ class FiltersTest {
         assertEquals(0.0, gx[0, 1], 1e-12)
         gy.data.forEach { assertEquals(0.0, it, 1e-12) }
     }
+
+    @Test
+    fun centralGradientMagnitude_halvesInteriorDifferences_andIsOneSidedAtBorders() {
+        // Each row is 0, 1, 4, 9: MATLAB gradient gives 1, 2, 4, 5 along x and 0 along y.
+        val ramp = Plane(4, 3, DoubleArray(12) { (it % 4 * (it % 4)).toDouble() })
+        val gradient = Filters.centralGradientMagnitude(ramp)
+        for (y in 0 until 3) {
+            assertArrayEquals(doubleArrayOf(1.0, 2.0, 4.0, 5.0), DoubleArray(4) { gradient[it, y] }, 1e-12)
+        }
+    }
 }

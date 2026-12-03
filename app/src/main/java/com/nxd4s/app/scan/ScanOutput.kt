@@ -8,6 +8,8 @@ class ScanOutput(
     /** Share of the 256 x 256 image marked as lesion, 0..1. */
     val lesionFraction: Double,
     val lesionPixels: Int,
-    /** The paper's differential-regularization term for this image. */
+    /** The paper's differential-regularization term of the probability map before smoothing. */
+    val rDiffRaw: Double,
+    /** The same term after smoothing: the regularized map the mask is taken from. */
     val rDiff: Double,
 )

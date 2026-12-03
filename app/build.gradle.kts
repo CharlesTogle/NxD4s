@@ -64,8 +64,8 @@ dependencies {
     testImplementation(libs.org.json)
 }
 
-// The paper-findings tests read the git-ignored dataset in reference/data/gray; declare it
+// The paper-findings tests read the git-ignored dataset in reference/data/rgb; declare it
 // so adding or replacing those files re-runs the tests instead of reusing a cached result.
 tasks.withType<Test>().configureEach {
-    inputs.files(fileTree("../reference/data/gray")).withPropertyName("paperDataset").optional()
+    inputs.files(fileTree("../reference/data/rgb")).withPropertyName("paperDataset").optional()
 }

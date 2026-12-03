@@ -13,8 +13,8 @@ with sigma 1.2 is assumed.
 3. Writes a golden fixture (synthetic RGB input plus the outputs computed here), so the
    Kotlin unit tests check that the app matches. The input is synthetic so no participant
    photo ends up in the repo.
-4. Writes <data-dir>/rgb/skin{k}.ppm and mask{k}.pgm, the dataset the Kotlin paper tests
-   read (PPM/PGM, because Android unit tests have no PNG/JPEG decoder).
+4. Writes <data-dir>/rgb/skin{k}.ppm, mask{k}.pgm and expected.json, the dataset the Kotlin
+   paper tests read (PPM/PGM, because Android unit tests have no PNG/JPEG decoder).
 
 Usage: python nxd4s_reference.py <data-dir> <app-module-dir>
 <data-dir> holds skin1..5 (.jpg or .png) and mask1..5.png.
@@ -232,7 +232,8 @@ def add_noise(rgb: np.ndarray, family: str, level: float, rng: np.random.Generat
 def leave_one_out(images: list, masks: list) -> tuple[list, dict, list]:
     """Fits on four images and scores the fifth, for each image.
 
-    Returns the fits, the metrics per lambda, and the lambda = 0.5 predicted pixel counts.
+    Returns the fits, the metrics per lambda, and the predicted pixel counts per image as
+    (lambda = 0.5, lambda = 0).
     """
     features = [feature_matrix(image) for image in images]
     fits, scores, predicted = [], {0.5: [], 0.0: []}, []
@@ -246,21 +247,24 @@ def leave_one_out(images: list, masks: list) -> tuple[list, dict, list]:
         result = run_pipeline(images[held_out], weights, intercept)
         scores[0.5].append(metrics(result["mask"], masks[held_out]))
         scores[0.0].append(metrics(result["ablation_mask"], masks[held_out]))
-        predicted.append(int(result["mask"].sum()))
+        predicted.append((int(result["mask"].sum()), int(result["ablation_mask"].sum())))
     return fits, scores, predicted
 
 
-def evaluate(images: list, masks: list) -> list:
-    """Prints the leave-one-out means for all ten conditions beside Table 3; returns the clean fits."""
+def evaluate(images: list, masks: list) -> tuple[list, list]:
+    """Prints the leave-one-out means for all ten conditions beside Table 3.
+
+    Returns the clean-condition fits and predicted pixel counts.
+    """
     rng = np.random.default_rng(NOISE_SEED)
-    clean_fits = []
+    clean_fits, clean_predicted = [], []
     print("Leave-one-image-out means: Dice IoU precision recall accuracy (paper's Table 3 in brackets)")
     for index, (family, level) in enumerate(CONDITIONS):
         noisy = [add_noise(image, family, level, rng) for image in images]
         fits, scores, predicted = leave_one_out(noisy, masks)
         if family == "clean":
-            clean_fits = fits
-            print("  clean, lambda=0.5, predicted lesion pixels per image:", predicted)
+            clean_fits, clean_predicted = fits, predicted
+            print("  clean, predicted lesion pixels per image (lambda=0.5, lambda=0):", predicted)
             for lam in (0.5, 0.0):
                 for k, row in enumerate(scores[lam], start=1):
                     print(f"  clean, lambda={lam}, image {k}: " + " ".join(f"{v:.4f}" for v in row))
@@ -268,7 +272,7 @@ def evaluate(images: list, masks: list) -> list:
             mean = np.mean(scores[lam], axis=0)
             pairs = " ".join(f"{m:.4f} [{p:.4f}]" for m, p in zip(mean, TABLE_3[lam][index]))
             print(f"lambda={lam} {family:11s} {level:4.0%}: {pairs}")
-    return clean_fits
+    return clean_fits, clean_predicted
 
 
 def weights_json(weights: np.ndarray, intercept: float) -> dict:
@@ -276,17 +280,18 @@ def weights_json(weights: np.ndarray, intercept: float) -> dict:
 
 
 def synthetic_skin() -> np.ndarray:
-    """Shaded skin tone with two dark lesions, a ring lesion, a hair line and seeded noise, as 8-bit RGB."""
+    """Shaded skin with two reddish-dark lesions, a ring lesion, a hair line and seeded noise, as 8-bit RGB."""
     y, x = np.mgrid[0:IMAGE_SIZE, 0:IMAGE_SIZE] / IMAGE_SIZE
-    gray = 0.62 + 0.12 * x - 0.08 * y
-    gray -= 0.45 * np.exp(-(((x - 0.40) / 0.045) ** 2 + ((y - 0.45) / 0.035) ** 2))
-    gray -= 0.40 * np.exp(-(((x - 0.72) / 0.025) ** 2 + ((y - 0.70) / 0.03) ** 2))
+    skin = 0.62 + 0.12 * x - 0.08 * y
+    lesion = 0.45 * np.exp(-(((x - 0.40) / 0.045) ** 2 + ((y - 0.45) / 0.035) ** 2))
+    lesion += 0.40 * np.exp(-(((x - 0.72) / 0.025) ** 2 + ((y - 0.70) / 0.03) ** 2))
     ring_radius = np.hypot(x - 0.25, y - 0.75)
-    gray[(ring_radius > 0.035) & (ring_radius < 0.05)] -= 0.35
-    gray[np.abs(y - 0.8 * x - 0.15) < 0.004] -= 0.12
-    rng = np.random.default_rng(GOLDEN_SEED)
-    tint = np.array([1.15, 0.92, 0.80])  # skin: more red than blue
-    rgb = gray[:, :, None] * tint + rng.normal(0, 0.02, gray.shape + (3,))
+    lesion[(ring_radius > 0.035) & (ring_radius < 0.05)] += 0.35
+    hair = 0.12 * (np.abs(y - 0.8 * x - 0.15) < 0.004)
+    skin_tint = np.array([1.15, 0.92, 0.80])  # skin: more red than blue
+    lesion_loss = np.array([0.6, 1.3, 0.9])  # lesions lose green most, so they look reddish-dark
+    rgb = (skin - hair)[:, :, None] * skin_tint - lesion[:, :, None] * lesion_loss
+    rgb += np.random.default_rng(GOLDEN_SEED).normal(0, 0.02, rgb.shape)
     return np.round(np.clip(rgb, 0.0, 1.0) * 255).astype(np.uint8)
 
 
@@ -323,13 +328,23 @@ def write_golden(golden_dir: Path, weights: np.ndarray, intercept: float) -> Non
     print(f"Golden fixture: mask pixels {expected['mask_pixel_count']}, R_diff {expected['r_diff']:.6f}")
 
 
-def export_dataset(data_dir: Path) -> None:
-    """Each photo as PPM and each mask as PGM, at original size, for the Kotlin paper tests."""
+def export_dataset(data_dir: Path, masks: list, predicted: list) -> None:
+    """Each photo as PPM and each mask as PGM, at original size, for the Kotlin paper tests.
+
+    expected.json holds this script's pixel counts on the clean images, which the Kotlin
+    pipeline must reproduce with the same leave-one-out weights.
+    """
     rgb_dir = data_dir / "rgb"
     rgb_dir.mkdir(exist_ok=True)
     for k in range(1, IMAGE_COUNT + 1):
         Image.open(find_image(data_dir, k)).convert("RGB").save(rgb_dir / f"skin{k}.ppm")
         Image.open(data_dir / f"mask{k}.png").convert("L").save(rgb_dir / f"mask{k}.pgm")
+    expected = {
+        "truth_pixels": [int(mask.sum()) for mask in masks],
+        "mask_pixels": [regularized for regularized, _ in predicted],
+        "ablation_mask_pixels": [ablation for _, ablation in predicted],
+    }
+    (rgb_dir / "expected.json").write_text(json.dumps(expected) + "\n")
     print(f"Dataset written to {rgb_dir}")
 
 
@@ -342,7 +357,7 @@ def main() -> None:
     masks = [load_mask(data_dir / f"mask{k}.png") for k in range(1, IMAGE_COUNT + 1)]
     print("Reference lesion pixels per image:", [int(mask.sum()) for mask in masks])
 
-    clean_fits = evaluate(images, masks)
+    clean_fits, clean_predicted = evaluate(images, masks)
     loo_path = module_dir / "src/test/resources/paper/loo_weights.json"
     loo_path.parent.mkdir(parents=True, exist_ok=True)
     loo_path.write_text(json.dumps([weights_json(w, b) for w, b in clean_fits], indent=1) + "\n")
@@ -360,7 +375,7 @@ def main() -> None:
     print("Shipped weights:", dict(zip(FEATURE_NAMES, np.round(weights, 4))), "intercept", round(intercept, 4))
 
     write_golden(module_dir / "src/test/resources/golden", weights, intercept)
-    export_dataset(data_dir)
+    export_dataset(data_dir, masks, clean_predicted)
 
 
 if __name__ == "__main__":

@@ -35,9 +35,10 @@
     <string name="result_coverage_value">%1$.1f%%</string>
     <string name="result_pixels_label">Lesion pixels</string>
     <string name="result_pixels_value">%1$,d of 65,536</string>
-    <string name="result_rdiff_label">R_diff (smoothness term)</string>
+    <string name="result_rdiff_raw_label">R_diff before regularization (λ = 0)</string>
+    <string name="result_rdiff_label">R_diff after regularization (λ = 0.5)</string>
     <string name="result_rdiff_help">Mean squared change of the probability map between neighbouring pixels. Lower means a smoother map.</string>
-    <string name="result_limits">In the paper NxD4S marked most of each lesion (recall about 0.5) but also much healthy skin (precision about 0.05). Expect the outline to be larger than the lesion.</string>
+    <string name="result_limits">The predictor was fitted on five images in which about 3% of the pixels are lesion, so its probabilities rarely reach the 0.50 threshold. Expect the outline to be small or empty, and to miss lesions.</string>
     <string name="action_back">Back</string>
     <string name="action_done">Done</string>
     <string name="action_view_steps">View steps</string>
@@ -45,23 +46,21 @@
 
     <!-- Stages -->
     <string name="stage_original_title">Photo</string>
-    <string name="stage_original_desc">Centre-cropped to a square and resized to 256 × 256 pixels, the size the model works at.</string>
+    <string name="stage_original_desc">The whole photo resized to 256 × 256 pixels, the size the model works at. A photo that is not square is stretched, not cropped. Its red, green and blue values are three of the predictor\'s seven features.</string>
     <string name="stage_gray_title">Grayscale</string>
-    <string name="stage_gray_desc">Colour is converted to brightness with weights 0.299 red, 0.587 green, 0.114 blue.</string>
+    <string name="stage_gray_desc">Colour is converted to brightness with weights 0.2989 red, 0.5870 green, 0.1140 blue.</string>
     <string name="stage_smoothed_title">Gaussian smoothing</string>
-    <string name="stage_smoothed_desc">A Gaussian blur (σ = 1.2) removes fine noise such as hair and skin texture, then values are stretched to 0–1.</string>
-    <string name="stage_background_title">Local background</string>
-    <string name="stage_background_desc">A much wider blur (σ = 8) estimates the normal skin tone around each pixel.</string>
-    <string name="stage_probability_title">Lesion probability</string>
-    <string name="stage_probability_desc">Background minus smoothed image: pixels darker than their surroundings score high (red), pixels like their surroundings score low (blue).</string>
-    <string name="stage_edges_title">Edge strength</string>
-    <string name="stage_edges_desc">Sobel gradient magnitude of the smoothed image. Bright lines are sharp changes in brightness, such as lesion borders and hairs.</string>
+    <string name="stage_smoothed_desc">A Gaussian blur (σ = 1.2) of the grayscale image removes fine noise such as hair and skin texture.</string>
+    <string name="stage_gradient_title">Gradient magnitude</string>
+    <string name="stage_gradient_desc">How fast the smoothed image changes at each pixel. Bright lines are sharp changes in brightness, such as lesion borders and hairs. Shown stretched to the full brightness range.</string>
+    <string name="stage_contrast_title">Local contrast</string>
+    <string name="stage_contrast_desc">Grayscale minus a wide blur of it (σ = 5). Dark pixels are darker than their surroundings, bright pixels lighter. Shown stretched to the full brightness range.</string>
+    <string name="stage_probability_title">Logistic probability</string>
+    <string name="stage_probability_desc">The pixel-level logistic predictor combines the seven features (red, green, blue, grayscale, smoothed, gradient, contrast) into a lesion probability: blue is unlikely, red is likely. This is the map without regularization (λ = 0).</string>
     <string name="stage_regularized_title">Differential regularization</string>
-    <string name="stage_regularized_desc">Probability ÷ (1 + 2 × edge strength). Scores drop where the image changes sharply, which damps hairs, glare and noise.</string>
-    <string name="stage_thresholded_title">Threshold</string>
-    <string name="stage_thresholded_desc">Pixels with a regularized score of 0.52 or more are marked as lesion (white).</string>
-    <string name="stage_mask_title">Clean-up</string>
-    <string name="stage_mask_desc">Specks smaller than 10 pixels are removed and holes inside marked regions are filled.</string>
+    <string name="stage_regularized_desc">The probability map is smoothed (Gaussian, σ = 1.2) so that neighbouring pixels agree. This is the regularized map (λ = 0.5).</string>
+    <string name="stage_mask_title">Binary mask</string>
+    <string name="stage_mask_desc">Pixels with a regularized probability of 0.50 or more are marked as lesion (white).</string>
     <string name="stage_overlay_title">Lesion outline</string>
     <string name="stage_overlay_desc">The final mask drawn over the photo.</string>
 </resources>

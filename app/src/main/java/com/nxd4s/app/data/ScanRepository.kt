@@ -26,6 +26,7 @@ class ScanRepository(private val dao: ScanDao, private val files: ScanFileStore)
                         imageSize = output.images.getValue(Stage.ORIGINAL).width,
                         lesionPixels = output.lesionPixels,
                         lesionFraction = output.lesionFraction,
+                        rDiffRaw = output.rDiffRaw,
                         rDiff = output.rDiff,
                     ),
                 )
@@ -37,7 +38,7 @@ class ScanRepository(private val dao: ScanDao, private val files: ScanFileStore)
 
     suspend fun load(id: Long): ScanOutput? = withContext(Dispatchers.IO) {
         val scan = dao.get(id) ?: return@withContext null
-        ScanOutput(files.read(scan.directory), scan.lesionFraction, scan.lesionPixels, scan.rDiff)
+        ScanOutput(files.read(scan.directory), scan.lesionFraction, scan.lesionPixels, scan.rDiffRaw, scan.rDiff)
     }
 
     /** Removes the row first so the list never shows a scan whose images are gone. */

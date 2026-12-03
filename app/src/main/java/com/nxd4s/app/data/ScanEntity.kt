@@ -18,5 +18,6 @@ data class ScanEntity(
     @ColumnInfo(name = "image_size") val imageSize: Int,
     @ColumnInfo(name = "lesion_pixels") val lesionPixels: Int,
     @ColumnInfo(name = "lesion_fraction") val lesionFraction: Double,
+    @ColumnInfo(name = "r_diff_raw") val rDiffRaw: Double,
     @ColumnInfo(name = "r_diff") val rDiff: Double,
 )

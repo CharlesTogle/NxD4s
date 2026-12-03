@@ -30,3 +30,15 @@ class Mask(val width: Int, val height: Int, val data: BooleanArray = BooleanArra
 
     fun count(): Int = data.count { it }
 }
+
+/** A colour image as three planes of the same size, values nominally in [0, 1]. */
+class RgbImage(val r: Plane, val g: Plane, val b: Plane) {
+    init {
+        require(r.width == g.width && r.width == b.width && r.height == g.height && r.height == b.height) {
+            "Channel sizes differ"
+        }
+    }
+
+    val width: Int get() = r.width
+    val height: Int get() = r.height
+}

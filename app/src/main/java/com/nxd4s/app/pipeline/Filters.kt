@@ -2,7 +2,7 @@ package com.nxd4s.app.pipeline
 
 import kotlin.math.ceil
 import kotlin.math.exp
-import kotlin.math.sqrt
+import kotlin.math.hypot
 
 /** Image filters matching the MATLAB functions used in the NxD4S paper. */
 object Filters {
@@ -64,11 +64,25 @@ object Filters {
         return gx to gy
     }
 
-    /** Sobel gradient magnitude sqrt(gx^2 + gy^2). */
-    fun gradientMagnitude(plane: Plane): Plane {
-        val (gx, gy) = sobel(plane)
-        return gx.zip(gy) { a, b -> sqrt(a * a + b * b) }
+    /**
+     * hypot of MATLAB gradient(plane): central differences, one-sided at the borders.
+     * This is the gradient-magnitude feature of the logistic predictor.
+     */
+    fun centralGradientMagnitude(plane: Plane): Plane {
+        val w = plane.width
+        val h = plane.height
+        return Plane(w, h, DoubleArray(w * h) {
+            val x = it % w
+            val y = it / w
+            val dx = difference(plane.clamped(x - 1, y), plane.clamped(x + 1, y), x, w)
+            val dy = difference(plane.clamped(x, y - 1), plane.clamped(x, y + 1), y, h)
+            hypot(dx, dy)
+        })
     }
+
+    /** (after - before) / 2 inside the image; at a border the clamped neighbour makes it one-sided. */
+    private fun difference(before: Double, after: Double, position: Int, size: Int): Double =
+        if (position == 0 || position == size - 1) after - before else (after - before) / 2
 
     /** Mean of gx^2 + gy^2 over the Sobel responses: the paper's R_diff. */
     fun sobelEnergy(plane: Plane): Double {
