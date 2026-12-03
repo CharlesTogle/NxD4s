@@ -8,6 +8,8 @@ published results.
 2. Writes a golden fixture (a synthetic 256x256 grayscale input plus the outputs computed
    here) to the app's test resources, so the Kotlin unit tests check that the app matches.
    The input is synthetic so no participant photo ends up in the repo.
+3. Writes <data-dir>/gray/skin{k}.pgm and mask{k}.pgm, the dataset the Kotlin paper-findings
+   tests read (PGM, because Android unit tests have no PNG/JPEG decoder).
 
 Usage: python nxd4s_reference.py <data-dir> <app-module-dir>
 <data-dir> holds skin1..5 (.jpg or .png) and mask1..5.png.
@@ -126,7 +128,7 @@ def synthetic_skin() -> np.ndarray:
 def write_golden(golden_dir: Path) -> None:
     golden_dir.mkdir(parents=True, exist_ok=True)
     quantized = np.round(synthetic_skin() * 255).astype(np.uint8)
-    Image.fromarray(quantized, mode="L").save(golden_dir / "input.png")
+    Image.fromarray(quantized, mode="L").save(golden_dir / "input.pgm")
 
     result = run_pipeline(quantized.astype(np.float64) / 255.0)
     samples = range(0, IMAGE_SIZE * IMAGE_SIZE, GOLDEN_SAMPLE_STEP)
@@ -143,6 +145,17 @@ def write_golden(golden_dir: Path) -> None:
     print(f"Golden fixture: mask pixels {expected['mask_pixel_count']}, R_diff {expected['r_diff']:.6f}")
 
 
+def export_gray_dataset(data_dir: Path) -> None:
+    """rgb2gray of each photo and binarized masks, at original size, as PGM."""
+    gray_dir = data_dir / "gray"
+    gray_dir.mkdir(exist_ok=True)
+    for k in range(1, IMAGE_COUNT + 1):
+        Image.open(find_image(data_dir, k)).convert("L").save(gray_dir / f"skin{k}.pgm")
+        mask = np.asarray(Image.open(data_dir / f"mask{k}.png").convert("L")) > 0
+        Image.fromarray(mask.astype(np.uint8) * 255).save(gray_dir / f"mask{k}.pgm")
+    print(f"Grayscale dataset written to {gray_dir}")
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -157,6 +170,7 @@ def main() -> None:
     print(f"mean Dice: {np.mean(scores):.4f}  (paper, clean, NxD4S: 0.0888)")
 
     write_golden(module_dir / "src/test/resources/golden")
+    export_gray_dataset(data_dir)
 
 
 if __name__ == "__main__":
