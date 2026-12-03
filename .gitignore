@@ -10,6 +10,6 @@ local.properties
 captures/
 
 # Python training env and private training data
-training/.venv/
-training/data/
+reference/.venv/
+reference/data/
 __pycache__/
