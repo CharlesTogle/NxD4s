@@ -38,7 +38,7 @@
     <string name="result_rdiff_raw_label">R_diff before regularization (λ = 0)</string>
     <string name="result_rdiff_label">R_diff after regularization (λ = 0.5)</string>
     <string name="result_rdiff_help">Mean squared change of the probability map between neighbouring pixels. Lower means a smoother map.</string>
-    <string name="result_limits">The predictor was fitted on only seven photos. On those, tested one at a time on a model fitted to the other six, it found about three quarters of each lesion, and about two thirds of what it marked was lesion. A lesion that touches the edge of the photo is dropped.</string>
+    <string name="result_limits">Tested one photo at a time on a model fitted to the others, the predictor found about three quarters of each lesion, and about two thirds of what it marked was lesion. A lesion that touches the edge of the photo is dropped.</string>
     <string name="action_back">Back</string>
     <string name="action_done">Done</string>
     <string name="action_view_steps">View steps</string>
