@@ -1,7 +1,7 @@
 # NxD4S Android
 
-Offline Android app for the NxD4S lesion-delineation pipeline: take a photo, see every
-step of the pipeline, and get the final lesion mask. Everything runs on the device.
+Offline Android app for the NxD4S lesion-delineation method: take a photo, see every
+step of the method, and get the final lesion mask. Everything runs on the device.
 
 Research demo only. It is not a medical device and does not diagnose skin disease.
 
@@ -13,36 +13,81 @@ Research demo only. It is not a medical device and does not diagnose skin diseas
 
 Requires JDK 17+ and an Android SDK with platform 36 (`ANDROID_HOME`).
 
-## Pipeline
+## Method
 
-The app runs the final NxD4S pipeline from the paper's MATLAB code (Appendix B.12/B.13),
-the one that produced the published results:
+The app runs the method of the paper's method section (eq. 2.1-2.10) and prototype deck,
+using the feature code of the paper's MATLAB Appendix B.7 (`baseline_model.m`), the only
+listing for that model:
 
-1. Grayscale, center crop, resize to 256 x 256
-2. Gaussian blur, sigma 1.2, rescaled to [0, 1]
-3. Local background: Gaussian blur, sigma 8
-4. Lesion probability: background - smoothed, rescaled (darker than surroundings = lesion)
-5. Edge strength: Sobel gradient magnitude of the smoothed image
-6. Regularized probability: probability / (1 + 2 * edge strength), rescaled
-7. Threshold at 0.52
-8. Remove regions under 10 px (8-connected) and fill holes: the final mask
+1. Resize the whole photo to 256 x 256 (`imresize`: bicubic, antialiased, stretched, no crop)
+2. Grayscale: Y = 0.2989 R + 0.5870 G + 0.1140 B (eq. 2.1)
+3. Gaussian smoothing of Y, sigma 1.2 (eq. 2.4)
+4. Gradient magnitude of the smoothed image, central differences (eq. 2.2)
+5. Local contrast: Y minus a sigma 5 Gaussian blur of Y
+6. Pixel-level logistic predictor over R, G, B, Y, smoothed Y, gradient magnitude and local
+   contrast: P = sigmoid(w . features + b) (eq. 2.5-2.6). This is the lambda = 0 map.
+7. Differential regularization: Gaussian smoothing of P, sigma 1.2. This is the lambda = 0.5 map.
+8. Threshold at 0.50 (eq. 2.7): the final mask. There is no speck removal or hole filling.
 
-`R_diff` (the paper's differential-regularization term) is reported as the mean squared
-Sobel gradient of the regularized probability map.
+`R_diff` (eq. 2.8), the mean squared Sobel gradient, is reported for the probability map
+before and after step 7.
+
+Deck steps that are not in the phone flow: the five-image dataset and leave-one-image-out
+fitting (steps 1 and 9) are done offline in `reference/`, and Dice, IoU, precision and recall
+(step 10) need a reference mask, so they are computed in `reference/` and the `paper/` tests.
+
+Choices the paper does not settle:
+- The regularization kernel. The paper says "fixed probability-map smoothing" and gives no
+  kernel or code. A Gaussian with sigma 1.2 is assumed.
+- The weights. The paper publishes no coefficients and has no final model, only five
+  leave-one-out fits. The app ships one model fitted on all five images
+  (`app/src/main/assets/nxd4s_weights.json`).
+- Collinear features. Y is a linear mix of R, G and B, so the fit is rank-deficient. MATLAB
+  `fitglm` zeroes one coefficient; the reference takes the minimum-norm solution. The
+  predicted probabilities are the same.
+- Noise parameters. Taken from Appendix B.13 (Gaussian variance level^2, salt-and-pepper
+  density, speckle variance), applied to the resized image with a fixed seed.
+- Photo decoding. The phone decodes large photos at a reduced size (short side 1024 px or
+  more) before step 1, to save memory.
 
 ## Reference implementation
 
-`reference/` holds a numpy/scipy version of the pipeline. It checks Dice against the
-paper's reference masks and writes the golden fixture the Kotlin unit tests compare to.
+`reference/` holds a numpy/scipy version of the method. It fits the weights, runs the
+paper's leave-one-image-out evaluation for all ten conditions, and writes the golden fixture
+the Kotlin unit tests compare to.
 
 ```
 cd reference
 python -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python extract_from_pdf.py "<paper>.pdf" data   # or copy the original files into data/
+# put skin1..5.jpg and mask1..5.png in data/, or extract approximations from the paper:
+.venv/bin/python extract_from_pdf.py "<paper>.pdf" data
 .venv/bin/python nxd4s_reference.py data ../app
 ```
 
 `data/` is git-ignored: the skin photos are participants' images and stay out of the repo.
+The shipped weights were fitted on the team's original photos and on reference masks
+extracted from the paper's Figure 4 (225 px panels), because the original mask files were
+not available. Re-run the last command after replacing `data/mask*.png` to refit.
+
+## Results against the paper
+
+The stated method does not reproduce the paper's Table 3. Clean condition, mean over the
+five held-out images:
+
+| | Dice | IoU | Precision | Recall | Accuracy |
+|---|---|---|---|---|---|
+| App and reference, lambda = 0.5 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.9607 |
+| Paper, lambda = 0.5 | 0.0888 | 0.0494 | 0.0518 | 0.5091 | 0.7107 |
+| App and reference, lambda = 0 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.9596 |
+| Paper, lambda = 0 | 0.0929 | 0.0515 | 0.0549 | 0.5786 | 0.7103 |
+
+About 3% of the pixels are lesion, so a logistic model fitted on all pixels gives
+probabilities that rarely reach 0.50. The held-out masks hold 0, 1404, 56, 311 and 0 pixels,
+none of them on a lesion. The paper's numbers (recall 0.51, accuracy 0.71) need a model that
+marks about a third of each image, which `fitglm` on all pixels does not do; the paper's
+listings and text do not say what was done differently (Appendix B.8 samples equal numbers
+of lesion and skin pixels, but for a different model). The nine noisy conditions give the
+same picture; the reference prints them next to Table 3.
 
 ## Tests
 
@@ -50,31 +95,25 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 ./gradlew testDebugUnitTest
 ```
 
-- `pipeline/*Test`: filters, clean-up, resize, and `GoldenPipelineTest`, which checks the
-  Kotlin pipeline against the numpy reference.
+- `pipeline/*Test`: filters, resize, and `GoldenPipelineTest`, which checks the Kotlin
+  pipeline against the numpy reference to 1e-9 with the shipped weights.
 - `paper/*Test`: the paper's findings.
   - `PaperWorkedExampleTest`, `PaperTablesTest`: the worked Image 2 computation, Table 4
     from Table 3, the regularized-vs-ablation comparison, and the Wilcoxon floor
     (p = 0.0625 is the smallest possible with five image pairs). No data needed.
-  - `PaperCleanResultsTest`, `PaperNoiseRobustnessTest`: run the app's pipeline on the
-    paper's five images. They need `reference/data/gray/` (see above) and are skipped
-    without it.
-
-What cannot be reproduced from the published MATLAB code:
-- The lambda = 0 ablation masks: no script produces them, since lambda only weights the
-  R_diff loss and never changes a mask. The tests check the paper's reported ablation
-  numbers, not a re-run.
-- Exact noisy-condition values: the noise scripts set no random seed. The tests average 5
-  seeded runs and check the findings (retention, ordering) instead of each value.
-- Clean recall and accuracy with the PDF-extracted images (0.61 / 0.62 vs 0.51 / 0.71);
-  that test is `@Ignore`d until the team's original files are used.
+  - `PaperCleanResultsTest`: the leave-one-image-out evaluation on the paper's five images
+    with the app's pipeline. It checks that the app's masks have the pixel counts the
+    reference got, and that regularization lowers R_diff. The two Table 3 comparisons are
+    `@Ignore`d with the measured values. Needs `reference/data/rgb/` (see above) and is
+    skipped without it.
 
 ## Storage
 
 Everything stays on the phone; there is no backend and no network use.
 
 - SQLite (Room, `nxd4s.db`): one `scans` row per scan with its metadata: time, source
-  (camera or gallery), original photo size, working size, lesion pixels and coverage, R_diff.
+  (camera or gallery), original photo size, working size, lesion pixels and coverage, and
+  R_diff before and after regularization.
   Schema exported to `app/schemas/`.
-- Files: each scan's ten stage images as PNG in `files/scans/<uuid>/` (private app storage).
+- Files: each scan's nine stage images as PNG in `files/scans/<uuid>/` (private app storage).
 - Backup and device transfer are disabled for all app data, since the photos are health data.
