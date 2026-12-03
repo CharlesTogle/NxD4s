@@ -6,7 +6,7 @@
     <string name="home_intro">Photograph a skin lesion to see each step of the NxD4S delineation model, from the raw photo to the final lesion outline.</string>
     <string name="action_take_photo">Take photo</string>
     <string name="action_choose_photo">Choose from gallery</string>
-    <string name="disclaimer">Research demo only. NxD4S outlines lesions for study; it does not diagnose skin disease. See a dermatologist about any skin concern.</string>
+    <string name="disclaimer">NxD4S outlines lesions for study; it does not diagnose skin disease. See a dermatologist about any skin concern.</string>
     <string name="tip_title">For a better photo</string>
     <string name="tip_body">Keep the whole lesion inside the frame with some skin around it, use even light, avoid glare and shadows, and keep the camera steady.</string>
 

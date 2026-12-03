@@ -3,7 +3,7 @@
 Offline Android app for the NxD4S lesion-delineation method: take a photo, see every
 step of the method, and get the final lesion mask. Everything runs on the device.
 
-Research demo only. It is not a medical device and does not diagnose skin disease.
+NxD4S is not a medical device and does not diagnose skin disease.
 
 ## Build
 
