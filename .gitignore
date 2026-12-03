@@ -1,0 +1,15 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+.idea/
+*.iml
+.kotlin/
+captures/
+
+# Python training env and private training data
+training/.venv/
+training/data/
+__pycache__/
