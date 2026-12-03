@@ -12,11 +12,13 @@ object NxD4sPipeline {
     const val THRESHOLD = 0.52
     const val MIN_REGION_PIXELS = 10
 
-    /** Full pipeline from a grayscale photo of any size: centre crop, resize, then [segment]. */
-    fun run(photoGray: Plane): NxD4sResult {
+    /** Full pipeline from a grayscale photo of any size: [prepare], then [segment]. */
+    fun run(photoGray: Plane): NxD4sResult = segment(prepare(photoGray))
+
+    /** Centre square crop and resize to the working size, values kept in [0, 1]. */
+    fun prepare(photoGray: Plane): Plane {
         val square = Resize.centerSquare(photoGray)
-        val resized = Resize.bicubic(square, IMAGE_SIZE, IMAGE_SIZE).map { it.coerceIn(0.0, 1.0) }
-        return segment(resized)
+        return Resize.bicubic(square, IMAGE_SIZE, IMAGE_SIZE).map { it.coerceIn(0.0, 1.0) }
     }
 
     /** Pipeline steps on an image that is already the working size, values in [0, 1]. */
